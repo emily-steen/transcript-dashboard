@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transcript Reliability — Coverage</title>
+<style>
+  :root{
+    --bg:#0d1117;--panel:#161b22;--panel-2:#1c222b;--border:#30363d;
+    --txt:#e6edf3;--txt-dim:#8b949e;--txt-faint:#6e7681;
+    --green:#30a46c;--blue:#4493f8;--amber:#f5a623;--red:#e5484d;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:34px 28px 70px;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1120px;margin:0 auto;}
+  header{display:flex;align-items:baseline;justify-content:space-between;
+    border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:22px;flex-wrap:wrap;gap:10px;}
+  .tag{font-size:13px;color:var(--txt-dim);letter-spacing:.08em;text-transform:uppercase;}
+  h1{font-size:24px;font-weight:650;margin:2px 0 0;letter-spacing:-.01em;}
+  .sub{font-size:13px;color:var(--txt-faint);}
+  .controls{display:flex;gap:10px;align-items:center;margin-bottom:20px;}
+  .controls label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-dim);font-weight:600;}
+  .controls select{background:var(--panel-2);color:var(--txt);border:1px solid var(--border);
+    border-radius:6px;padding:5px 9px;font-size:12.5px;font-family:inherit;cursor:pointer;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 20px;
+    cursor:pointer;transition:transform .08s,box-shadow .08s,border-color .1s;text-decoration:none;color:inherit;display:block;}
+  .card:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.4);border-color:#3d4654;}
+  .card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .card-tkr{font-family:var(--mono);font-size:12px;color:var(--blue);
+    background:rgba(68,147,248,.12);border:1px solid rgba(68,147,248,.3);padding:2px 8px;border-radius:5px;}
+  .bias-chip{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:6px;text-transform:uppercase;letter-spacing:.04em;}
+  .sample-tag{font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--amber);border:1px solid rgba(245,166,35,.5);background:rgba(245,166,35,.1);border-radius:4px;padding:1px 5px;margin-left:7px;vertical-align:middle;}
+  .card-name{font-size:16px;font-weight:650;margin:12px 0 1px;letter-spacing:-.01em;}
+  .card-sector{font-size:12px;color:var(--txt-faint);}
+  .card-scores{display:flex;gap:26px;margin:16px 0 14px;}
+  .cs .k{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-faint);margin-bottom:4px;}
+  .cs .v{font-family:var(--mono);font-size:30px;font-weight:680;line-height:1;}
+  .cs .v small{font-size:13px;color:var(--txt-faint);font-weight:400;}
+  .stats{display:flex;flex-wrap:wrap;gap:5px 16px;border-top:1px solid var(--border);padding-top:12px;}
+  .stat{font-size:11.5px;color:var(--txt-dim);}
+  .stat b{color:var(--txt);font-family:var(--mono);font-weight:600;}
+  .empty{color:var(--txt-dim);padding:64px 20px;text-align:center;border:1px dashed var(--border);border-radius:12px;font-size:14px;}
+  .card-footer{margin-top:14px;padding-top:12px;border-top:1px solid var(--border);}
+  .view-btn{font-size:12.5px;font-weight:600;color:var(--blue);}
+  .card:hover .view-btn{text-decoration:underline;}
+  footer{margin-top:32px;font-size:11px;color:var(--txt-faint);text-align:center;line-height:1.6;}
+</style></head>
+<body><div class="wrap">
+  <header>
+    <div><div class="tag">Transcript Reliability</div><h1>Coverage Overview</h1></div>
+    <div class="sub" id="ov-sub"></div>
+  </header>
+  <div class="controls">
+    <label for="sortby">Sort</label>
+    <select id="sortby" onchange="render()">
+      <option value="accuracy">Accuracy (high → low)</option>
+      <option value="bias">Bias (beats → misses)</option>
+      <option value="name">Name (A → Z)</option>
+      <option value="transcripts">Transcripts (most first)</option>
+    </select>
+  </div>
+  <div id="grid" class="grid"></div>
+  <footer>Each card opens that company's full reliability dashboard · scores computed from loaded transcripts.</footer>
+</div>
+<script>
+const COMPANIES = [
+ {"ticker":"PLD","name":"Prologis, Inc.","exchange":"NYSE","sector":"Industrial REIT","asOf":"Jun 2026","sample":false,
+  "transcripts":5,"accuracy":95,"bias":4.6,"biasWord":"Conservative","resolved":54,"pending":32,"misses":0,
+  "qaTotal":85,"qaAnswered":50,"qaEvaded":3},
+ {"ticker":"FR","name":"First Industrial Realty Trust, Inc.","exchange":"NYSE","sector":"Industrial REIT","asOf":"Jun 2026","sample":false,
+  "transcripts":5,"accuracy":89,"bias":0.8,"biasWord":"Calibrated","resolved":25,"pending":15,"misses":2,
+  "qaTotal":35,"qaAnswered":26,"qaEvaded":2}
+]
+;
+const HEX={blue:"#4493f8",green:"#30a46c",amber:"#f5a623",red:"#e5484d"};
+const RGBB={blue:[68,147,248],green:[48,164,108],amber:[245,166,35],red:[229,72,77]};
+function mixC(a,b,t){return [0,1,2].map(function(i){return Math.round(a[i]+(b[i]-a[i])*t);});}
+function toHex(c){return "#"+c.map(function(v){return ("0"+v.toString(16)).slice(-2);}).join("");}
+// Bias ramp: red(−10) → amber(−5) → green(0 calibrated) → blue(+10), matching the dashboard.
+function biasHex(x){ x=Math.max(-10,Math.min(10,x)); var c = x<=-5?mixC(RGBB.red,RGBB.amber,(x+10)/5) : x<=0?mixC(RGBB.amber,RGBB.green,(x+5)/5) : mixC(RGBB.green,RGBB.blue,x/10); return toHex(c); }
+function bfmt(x){ var r=Math.round(x); return (r>0?'+':r<0?'−':'')+Math.abs(r); }
+function accHex(a){ return a>=85?HEX.green : a>=60?HEX.amber : HEX.red; }
+function rgba(hex,a){ var n=parseInt(hex.slice(1),16); return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")"; }
+function render(){
+  var by=document.getElementById("sortby").value;
+  var list=COMPANIES.slice();
+  list.sort(function(a,b){
+    if(by==="name") return a.name.localeCompare(b.name);
+    if(by==="bias") return b.bias-a.bias;
+    if(by==="transcripts") return b.transcripts-a.transcripts;
+    return b.accuracy-a.accuracy;
+  });
+  var g=document.getElementById("grid");
+  if(!list.length){ g.innerHTML='<div class="empty">No companies loaded yet — run <b>Rebuild</b> to populate.</div>'; return; }
+  g.innerHTML=list.map(function(c){
+    var ans=c.qaTotal?Math.round(100*c.qaAnswered/c.qaTotal):0;
+    var ev=c.qaTotal?Math.round(100*c.qaEvaded/c.qaTotal):0;
+    var bh=biasHex(c.bias), ah=accHex(c.accuracy);
+    return '<a class="card" href="'+c.ticker+'/dashboard.html">'
+      +'<div class="card-top"><span><span class="card-tkr">'+c.exchange+': '+c.ticker+'</span>'+(c.sample?'<span class="sample-tag">SAMPLE</span>':'')+'</span>'
+        +'<span class="bias-chip" style="color:'+bh+';background:'+rgba(bh,.13)+';border:1px solid '+rgba(bh,.4)+'">'+c.biasWord+'</span></div>'
+      +'<div class="card-name">'+c.name+'</div>'
+      +'<div class="card-sector">'+(c.sector||"")+'</div>'
+      +'<div class="card-scores">'
+        +'<div class="cs"><div class="k">Accuracy</div><div class="v" style="color:'+ah+'">'+c.accuracy+'<small> / 100</small></div></div>'
+        +'<div class="cs"><div class="k">Bias index</div><div class="v" style="color:'+bh+'">'+bfmt(c.bias)+'</div></div>'
+      +'</div>'
+      +'<div class="stats">'
+        +'<span class="stat"><b>'+c.transcripts+'</b> transcripts</span>'
+        +'<span class="stat"><b>'+c.resolved+'</b> resolved</span>'
+        +'<span class="stat"><b>'+c.misses+'</b> misses</span>'
+        +'<span class="stat"><b>'+ans+'%</b> answered</span>'
+        +'<span class="stat"><b>'+ev+'%</b> evaded</span>'
+        +'<span class="stat">Updated '+c.asOf+'</span>'
+      +'</div>'
+      +'<div class="card-footer"><span class="view-btn">View full dashboard →</span></div></a>';
+  }).join("");
+}
+render();
+document.getElementById("ov-sub").textContent = COMPANIES.length+" "+(COMPANIES.length===1?"company":"companies")+" tracked";
+</script></body></html>

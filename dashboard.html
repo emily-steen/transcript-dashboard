@@ -1,0 +1,3014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transcript Reliability Dashboard</title>
+<style>
+  :root{
+    --bg:#0d1117;
+    --panel:#161b22;
+    --panel-2:#1c2230;
+    --border:#2a313c;
+    --txt:#e6edf3;
+    --txt-dim:#8b949e;
+    --txt-faint:#5c6470;
+    --red:#e5484d;
+    --red-dim:#5c2326;
+    --amber:#f5a623;
+    --amber-dim:#5c4410;
+    --green:#30a46c;
+    --green-dim:#1d3d2c;
+    --blue:#4493f8;
+    --blue-dim:#1a2d4a;
+    --mono:'SF Mono','Roboto Mono',ui-monospace,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--txt);
+    font-family:var(--sans);
+    padding:28px 32px 60px;
+    line-height:1.4;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;}
+
+  /* ---- Header ---- */
+  header{
+    display:flex;align-items:baseline;justify-content:space-between;
+    border-bottom:1px solid var(--border);
+    padding-bottom:16px;margin-bottom:24px;flex-wrap:wrap;gap:12px;
+  }
+  .back-link{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--txt-faint);text-decoration:none;
+    padding:5px 0;margin-bottom:10px;transition:color .12s;}
+  .back-link:hover{color:var(--blue);}
+  header .ticker{font-size:13px;color:var(--txt-dim);letter-spacing:.08em;text-transform:uppercase;}
+  header h1{font-size:24px;font-weight:650;letter-spacing:-.01em;}
+  header .company{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;}
+  header .pill{
+    font-family:var(--mono);font-size:12px;color:var(--blue);
+    background:rgba(68,147,248,.12);border:1px solid rgba(68,147,248,.3);
+    padding:3px 9px;border-radius:5px;
+  }
+  header .sub{font-size:13px;color:var(--txt-faint);}
+
+  /* ---- Grid layout ---- */
+  .top-row{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;}
+  .panel{
+    background:var(--panel);border:1px solid var(--border);
+    border-radius:12px;padding:22px 24px;
+  }
+  .panel h2{
+    font-size:12px;font-weight:600;color:var(--txt-dim);
+    text-transform:uppercase;letter-spacing:.09em;margin-bottom:18px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+  }
+  .panel h2 .hint{font-weight:500;text-transform:none;letter-spacing:0;color:var(--txt-faint);font-size:11px;}
+
+  /* ---- Bias × Confidence quadrant (hero) ---- */
+  .quad-panel{margin-bottom:20px;}
+  .quad-hero{display:flex;gap:34px;align-items:center;}
+  .quad-svg{flex:none;width:460px;max-width:52%;display:block;}
+  .quad-hero .gauge-caption{text-align:left;flex:1;}
+  .gauge-verdict{font-size:23px;font-weight:700;color:var(--blue);letter-spacing:-.01em;}
+  .gauge-interp{font-size:13.5px;color:var(--txt-dim);margin-top:10px;line-height:1.55;max-width:520px;}
+
+  /* ---- Overall score ---- */
+  .score-panel{display:flex;flex-direction:column;}
+  .score-big{display:flex;align-items:baseline;gap:8px;margin:2px 0 7px;}
+  .score-num{font-family:var(--mono);font-size:60px;font-weight:680;line-height:1;color:var(--green);letter-spacing:-.02em;}
+  .score-den{font-family:var(--mono);font-size:22px;color:var(--txt-faint);}
+  .score-verdict{font-size:14.5px;color:var(--txt);font-weight:600;}
+  .score-verdict .sv-hi{color:var(--green);}
+  .score-label{font-size:12.5px;color:var(--txt-dim);margin-top:7px;line-height:1.5;}
+  .score-scale{font-size:11px;color:var(--txt-faint);margin-top:7px;line-height:1.5;}
+  .score-scale b{color:var(--txt-dim);font-family:var(--mono);font-weight:600;}
+  .mini-gauge{width:100%;height:auto;display:block;margin:14px 0 0;}
+  .gauge-labels{display:flex;gap:6px;font-size:11px;color:var(--txt-faint);margin-top:2px;line-height:1.4;}
+  .gauge-labels span{flex:1;}
+  .gauge-labels span:first-child{text-align:left;}
+  .gauge-labels span:last-child{text-align:right;}
+  .gauge-labels span:nth-child(2):not(:last-child){text-align:center;}
+  .gauge-labels b{color:var(--txt-dim);font-family:var(--mono);font-weight:600;}
+  .filter-bar{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:11px 16px;margin-bottom:20px;}
+  .filter-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--txt-dim);font-weight:700;}
+
+  .metrics{margin-top:18px;border-top:1px solid var(--border);}
+  .m-group{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--txt-faint);margin:15px 0 3px;padding-left:9px;}
+  .metric{display:flex;align-items:flex-start;gap:13px;padding:8px 9px;border-radius:7px;transition:background .1s;}
+  .metric .m-val{font-family:var(--mono);font-size:18px;font-weight:600;line-height:1.15;min-width:52px;text-align:right;flex:none;}
+  .metric .m-val.g{color:var(--green);} .metric .m-val.a{color:var(--amber);} .metric .m-val.r{color:var(--red);} .metric .m-val.b{color:var(--blue);}
+  .metric .m-val .m-sub{font-size:12px;font-weight:400;color:var(--txt-faint);}
+  .metric .m-name{font-size:12.5px;font-weight:600;color:var(--txt);}
+  .metric .m-desc{font-size:11.5px;color:var(--txt-dim);margin-top:2px;line-height:1.4;}
+  .metric.clickable{cursor:pointer;}
+  .metric.clickable:hover{background:rgba(255,255,255,.05);}
+  .metric.clickable .m-name::after{content:' ↗';opacity:.55;font-size:11px;}
+
+  /* ---- Matrices ---- */
+  table{border-collapse:separate;border-spacing:6px;width:100%;}
+  .matrix-th{
+    font-size:11px;color:var(--txt-dim);font-weight:600;text-align:center;
+    padding:4px 0 8px;text-transform:uppercase;letter-spacing:.05em;
+  }
+  .row-label{
+    font-size:12.5px;color:var(--txt);font-weight:600;text-align:left;
+    padding-right:14px;white-space:nowrap;width:1%;
+  }
+  .row-label .rl-sub{display:block;font-size:10.5px;color:var(--txt-faint);font-weight:400;margin-top:1px;}
+
+  .cell{
+    border-radius:9px;text-align:center;padding:12px 6px;min-width:96px;
+    border:1px solid transparent;position:relative;cursor:pointer;transition:transform .08s,box-shadow .08s;
+  }
+  .cell:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.35);}
+  .cell .c-score{font-family:var(--mono);font-size:26px;font-weight:680;line-height:1;}
+  .cell .c-state{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;margin-top:5px;font-weight:600;}
+
+  .cell.beats   {background:var(--blue-dim);border-color:rgba(68,147,248,.45);}
+  .cell.beats .c-score,.cell.beats .c-state{color:var(--blue);}
+  .cell.accurate{background:var(--green-dim);border-color:rgba(48,164,108,.4);}
+  .cell.accurate .c-score,.cell.accurate .c-state{color:var(--green);}
+  .cell.misses  {background:var(--red-dim);border-color:rgba(229,72,77,.45);}
+  .cell.misses .c-score,.cell.misses .c-state{color:var(--red);}
+  .cell.pending {background:var(--panel-2);border-color:var(--border);border-style:dashed;}
+  .cell.pending .c-score{color:var(--txt-faint);font-size:20px;}
+  .cell.pending .c-state{color:var(--txt-faint);}
+  .cell.nodata  {background:repeating-linear-gradient(45deg,#12161d,#12161d 6px,#0f1319 6px,#0f1319 12px);border-color:var(--border);cursor:default;}
+  .cell.nodata:hover{transform:none;box-shadow:none;}
+  .cell.nodata .c-score{color:var(--txt-faint);font-size:20px;}
+  .cell.nodata .c-state{color:var(--txt-faint);}
+
+  /* ---- Coverage ---- */
+  .cov-cell{
+    border-radius:9px;text-align:center;padding:14px 6px;min-width:96px;border:1px solid var(--border);
+    transition:transform .08s,box-shadow .08s;
+  }
+  .cov-cell .cov-icon{font-size:18px;font-weight:700;line-height:1;}
+  .cov-cell .cov-txt{font-size:10.5px;margin-top:6px;text-transform:uppercase;letter-spacing:.05em;color:var(--txt-dim);}
+  .cov-cell .cov-meta{font-size:10px;color:var(--txt-faint);margin-top:3px;font-family:var(--mono);}
+  .cov-cell.have{background:var(--green-dim);border-color:rgba(48,164,108,.4);cursor:pointer;}
+  .cov-cell.have:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.35);}
+  .cov-cell.have .cov-icon{color:var(--green);}
+  .cov-cell.missing{background:var(--red-dim);border-color:rgba(229,72,77,.4);}
+  .cov-cell.missing .cov-icon{color:var(--red);}
+  .cov-cell.future{background:var(--panel-2);border-style:dashed;}
+  .cov-cell.future .cov-icon{color:var(--txt-faint);}
+  .cov-year{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--txt);text-align:right;padding-right:14px;width:1%;}
+
+  /* ---- Legend ---- */
+  .legend{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--border);}
+  .legend .item{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--txt-dim);}
+  .legend .swatch{width:12px;height:12px;border-radius:3px;border:1px solid var(--border);}
+
+  .section-gap{margin-bottom:20px;}
+
+  footer{margin-top:28px;font-size:11px;color:var(--txt-faint);text-align:center;line-height:1.6;}
+
+  /* ---- Modal ---- */
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(4,7,12,.72);backdrop-filter:blur(2px);
+    display:none;align-items:flex-start;justify-content:center;z-index:50;
+    padding:40px 20px;overflow-y:auto;
+  }
+  .modal-backdrop.open{display:flex;}
+  .modal{
+    background:var(--panel);border:1px solid var(--border);border-radius:14px;
+    max-width:960px;width:100%;box-shadow:0 24px 70px rgba(0,0,0,.6);
+    animation:pop .14s ease-out;
+  }
+  @keyframes pop{from{transform:translateY(8px) scale(.99);opacity:0;}to{transform:none;opacity:1;}}
+  .modal-head{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+    padding:22px 26px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel);border-radius:14px 14px 0 0;
+  }
+  .modal-head .mh-q{font-size:20px;font-weight:680;letter-spacing:-.01em;}
+  .modal-head .mh-date{font-size:12px;color:var(--txt-faint);margin-top:2px;}
+  .modal-chips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
+  .chip{font-size:11.5px;padding:5px 11px;border-radius:20px;border:1px solid var(--border);font-weight:600;display:flex;gap:6px;align-items:center;}
+  .chip .ch-k{color:var(--txt-dim);font-weight:500;}
+  .chip.beats{background:var(--blue-dim);border-color:rgba(68,147,248,.4);color:var(--blue);}
+  .chip.accurate{background:var(--green-dim);border-color:rgba(48,164,108,.4);color:var(--green);}
+  .chip.pending{background:var(--panel-2);color:var(--txt-faint);border-style:dashed;}
+  .modal-note{font-size:12.5px;color:var(--txt-dim);padding:14px 26px 4px;line-height:1.5;}
+  .modal-body{padding:10px 26px 26px;}
+  .modal-close{
+    background:var(--panel-2);border:1px solid var(--border);color:var(--txt-dim);
+    width:32px;height:32px;border-radius:8px;font-size:18px;cursor:pointer;flex:none;line-height:1;
+  }
+  .modal-close:hover{color:var(--txt);border-color:var(--txt-faint);}
+
+  .sec-title{font-size:12px;font-weight:700;color:var(--txt);text-transform:uppercase;letter-spacing:.07em;margin:20px 0 10px;display:flex;align-items:center;gap:8px;}
+  .sec-title .count{font-weight:500;color:var(--txt-faint);font-family:var(--mono);}
+
+  .ptable{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .ptable th{
+    text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-faint);
+    font-weight:600;padding:6px 10px;border-bottom:1px solid var(--border);
+  }
+  .ptable td{padding:10px;border-bottom:1px solid #20262f;vertical-align:top;}
+  .ptable tr:last-child td{border-bottom:none;}
+  .ptable .td-pred{color:var(--txt);font-weight:500;width:30%;}
+  .ptable .td-val{font-family:var(--mono);font-size:11.5px;color:var(--txt-dim);white-space:nowrap;}
+  .ptable .td-truth{font-family:var(--mono);font-size:11.5px;color:var(--txt);}
+  .truth-more{cursor:pointer;border-bottom:1px dotted var(--txt-faint);}
+  .truth-more::after{content:' ⓘ';opacity:.5;font-size:10px;font-family:var(--sans);}
+  .truth-more:hover{color:var(--blue);border-bottom-color:var(--blue);}
+  .quote-row td{background:rgba(68,147,248,.05);border-bottom:1px solid #20262f;}
+  .quote-detail{font-size:12px;color:var(--txt-dim);line-height:1.55;font-style:italic;font-family:var(--sans);padding:2px 4px;}
+  .quote-detail .qp{font-style:normal;color:var(--txt-faint);font-family:var(--mono);font-size:11px;white-space:nowrap;}
+  .ptable .td-src{font-size:11px;color:var(--txt-faint);white-space:nowrap;}
+  .ptable tr:hover td{background:rgba(255,255,255,.015);}
+
+  .badge{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:4px 9px;border-radius:6px;white-space:nowrap;display:inline-block;}
+  .badge.beats{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(68,147,248,.4);}
+  .badge.accurate{background:var(--green-dim);color:var(--green);border:1px solid rgba(48,164,108,.4);}
+  .badge.misses{background:var(--red-dim);color:var(--red);border:1px solid rgba(229,72,77,.4);}
+  .badge.pending{background:var(--panel-2);color:var(--txt-faint);border:1px dashed var(--border);}
+
+  /* ---- Consensus-miss breakdown ---- */
+  .cb-row{display:flex;gap:18px;padding:14px 4px;border-bottom:1px solid #20262f;}
+  .cb-row:last-of-type{border-bottom:none;}
+  .cb-label{flex:none;width:158px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-faint);padding-top:2px;line-height:1.4;}
+  .cb-content{flex:1;min-width:0;}
+  .cb-val{font-family:var(--mono);font-size:14.5px;font-weight:600;color:var(--txt);line-height:1.35;}
+  .cb-val.r{color:var(--red);} .cb-val.b{color:var(--blue);} .cb-val.g{color:var(--green);}
+  .cb-exp{font-size:12px;color:var(--txt-dim);margin-top:4px;line-height:1.5;}
+  .cb-signal{margin-top:18px;background:var(--blue-dim);border:1px solid rgba(68,147,248,.35);border-radius:9px;padding:14px 16px;}
+  .cb-signal .cb-sig-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--blue);margin-bottom:5px;}
+  .cb-signal .cb-sig-text{font-size:13px;color:var(--txt);line-height:1.5;}
+
+  /* ---- Score breakdown (cell modal) ---- */
+  .score-breakdown{background:var(--panel-2);border:1px solid var(--border);border-radius:9px;padding:14px 16px;margin-bottom:18px;}
+  .sb-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--txt-dim);margin-bottom:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;}
+  .sb-key{font-weight:500;text-transform:none;letter-spacing:0;color:var(--txt-faint);font-size:11px;font-family:var(--mono);}
+  .sb-row{display:flex;gap:12px;align-items:baseline;padding:5px 0;}
+  .sb-label{flex:none;width:94px;font-size:12px;font-weight:600;color:var(--txt);}
+  .sb-calc{font-family:var(--mono);font-size:12.5px;color:var(--txt-dim);}
+  .sb-score{color:var(--txt);font-size:14px;}
+  .sb-note{font-size:11.5px;color:var(--txt-faint);margin-top:9px;padding-top:9px;border-top:1px solid var(--border);line-height:1.5;}
+  .prov{display:inline-block;width:14px;text-align:center;font-size:11px;font-weight:700;}
+  .prov-ok{color:var(--green);} .prov-pending{color:var(--txt-faint);} .prov-warn{color:var(--red);}
+  .prov-legend{font-size:11px;color:var(--txt-faint);margin:-4px 0 16px;line-height:1.5;}
+
+  /* ---- Q&A response quality ---- */
+  .qa-controls{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap;}
+  .qa-label{font-size:11px;color:var(--txt-dim);display:flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;}
+  .qa-label select{background:var(--panel-2);color:var(--txt);border:1px solid var(--border);border-radius:6px;padding:5px 9px;font-size:12.5px;font-family:inherit;text-transform:none;letter-spacing:0;cursor:pointer;}
+  .qa-fnote{font-size:11.5px;color:var(--txt-faint);}
+  .qa-chart{display:flex;flex-direction:column;gap:8px;}
+  .qa-row{display:flex;align-items:center;gap:14px;cursor:pointer;padding:8px;border-radius:8px;transition:background .1s;}
+  .qa-row:hover{background:rgba(255,255,255,.045);}
+  .qa-tx{flex:none;width:96px;}
+  .qa-tx b{font-size:13px;color:var(--txt);font-weight:600;display:block;line-height:1.2;}
+  .qa-tx span{font-size:11px;color:var(--txt-faint);}
+  .qa-track{flex:1;min-width:0;}
+  .qa-bar{height:22px;border-radius:5px;overflow:hidden;display:flex;background:var(--panel-2);min-width:2px;}
+  .qa-seg{height:100%;}
+  .qa-seg.a{background:var(--green);} .qa-seg.p{background:var(--amber);} .qa-seg.e{background:var(--red);}
+  .qa-meta{flex:none;font-family:var(--mono);font-size:12px;color:var(--txt-dim);white-space:nowrap;}
+  .qa-meta b{color:var(--green);}
+  .qa-empty{flex:1;font-size:12px;color:var(--txt-faint);font-style:italic;}
+  .badge.qaA{background:var(--green-dim);color:var(--green);border:1px solid rgba(48,164,108,.4);}
+  .badge.qaP{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,166,35,.4);}
+  .badge.qaE{background:var(--red-dim);color:var(--red);border:1px solid rgba(229,72,77,.4);}
+  .chip.qaA{background:var(--green-dim);border-color:rgba(48,164,108,.4);color:var(--green);}
+  .chip.qaP{background:var(--amber-dim);border-color:rgba(245,166,35,.4);color:var(--amber);}
+  .chip.qaE{background:var(--red-dim);border-color:rgba(229,72,77,.4);color:var(--red);}
+  .qa-table td{vertical-align:top;}
+  .qa-firm{display:block;font-size:10.5px;color:var(--txt-faint);}
+  .qa-by{font-size:11px;color:var(--txt-dim);white-space:nowrap;}
+  .qa-note{font-size:11.5px;color:var(--txt-dim);}
+
+  @media(max-width:880px){
+    .top-row{grid-template-columns:1fr;}
+    body{padding:20px 16px 40px;}
+    .ptable .td-src{display:none;}
+    .cb-row{flex-direction:column;gap:6px;}
+    .cb-label{width:auto;}
+    .quad-hero{flex-direction:column;gap:18px;}
+    .quad-svg{width:100%;max-width:340px;}
+  }
+  .cov-cell.missing{background:var(--red-dim);border-color:rgba(229,72,77,.4);} .cov-cell.missing .cov-icon,.cov-cell.missing .cov-txt,.cov-cell.missing .cov-meta{color:var(--red);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- BACK NAV -->
+  <a class="back-link" href="../index.html">← Coverage Overview</a>
+
+  <!-- HEADER -->
+  <header>
+    <div class="company">
+      <div>
+        <div class="ticker" id="hdr-tagline">Transcript Reliability</div>
+        <h1 id="hdr-name">.</h1>
+      </div>
+      <span class="pill" id="hdr-pill">.</span>
+    </div>
+    <div class="sub" id="hdr-sub">.</div>
+  </header>
+
+  <!-- GLOBAL FILTERS — apply to every section below except Transcript Coverage -->
+  <div class="qa-controls filter-bar">
+    <span class="filter-lbl">Filters</span>
+    <label class="qa-label">Year
+      <select id="f-year" onchange="applyFilters()"><option value="">All years</option></select>
+    </label>
+    <label class="qa-label">Speaker
+      <select id="f-speaker" onchange="applyFilters()"><option value="">All speakers</option></select>
+    </label>
+    <span id="f-note" class="qa-fnote"></span>
+  </div>
+
+  <!-- BIAS × CONFIDENCE QUADRANT (hero) -->
+  <div class="panel quad-panel">
+    <h2>Bias × Accuracy — the full picture</h2>
+    <div class="quad-hero">
+      <svg class="quad-svg" viewBox="0 0 400 400" role="img" aria-label="Guidance bias by accuracy quadrant">
+          <defs>
+            <linearGradient id="confGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#30a46c" stop-opacity=".10"/>
+              <stop offset="50%" stop-color="#30a46c" stop-opacity="0"/>
+              <stop offset="50%" stop-color="#e5484d" stop-opacity="0"/>
+              <stop offset="100%" stop-color="#e5484d" stop-opacity=".09"/>
+            </linearGradient>
+          </defs>
+
+          <!-- plot field -->
+          <rect x="70" y="45" width="300" height="300" fill="url(#confGrad)" stroke="#30363d" stroke-width="1" rx="4"/>
+          <line x1="70" y1="195" x2="370" y2="195" stroke="#484f58" stroke-width="1"/>
+          <line x1="220" y1="45" x2="220" y2="345" stroke="#484f58" stroke-width="1"/>
+
+          <!-- quadrant descriptors -->
+          <g fill="#6e7681" font-size="11" text-anchor="middle" letter-spacing=".03em">
+            <text x="145" y="120">Slight miss</text>
+            <text x="295" y="120">Slight beat</text>
+            <text x="145" y="272">Big miss</text>
+            <text x="295" y="272">Big beat</text>
+          </g>
+
+          <!-- X axis: bias scale + descriptors -->
+          <g fill="#8b949e" font-size="11">
+            <text x="70"  y="368" text-anchor="start">−10 Misses</text>
+            <text x="220" y="368" text-anchor="middle">0 Calibrated</text>
+            <text x="370" y="368" text-anchor="end">+10 Beats</text>
+          </g>
+          <!-- Y axis: accuracy label + scale (0–100) -->
+          <text transform="rotate(-90 28 195)" x="28" y="195" fill="#8b949e" font-size="11" text-anchor="middle" letter-spacing=".06em">ACCURACY →</text>
+          <g fill="#6e7681" font-size="9.5" text-anchor="end">
+            <text x="64" y="49">100</text>
+            <text x="64" y="199">50</text>
+            <text x="64" y="348">0</text>
+          </g>
+
+          <!-- crosshair leaders + ticks: Y=accuracy (horizontal), X=bias (vertical). JS positions -->
+          <line id="q-leader"  x1="289" x2="370" y1="93" y2="93"  stroke="#4493f8" stroke-width="1" stroke-dasharray="2 3" opacity=".35"/>
+          <text id="q-tick"    x="376" y="97"   fill="#4493f8" font-size="10.5" text-anchor="start"  opacity=".85">85</text>
+          <line id="q-leaderX" x1="289" x2="289" y1="345" y2="93" stroke="#4493f8" stroke-width="1" stroke-dasharray="2 3" opacity=".35"/>
+          <text id="q-tickX"   x="289" y="360"  fill="#4493f8" font-size="10.5" text-anchor="middle" opacity=".85">73</text>
+
+          <!-- data point (JS positions) -->
+          <circle id="q-halo" cx="310" cy="93" r="17" fill="#4493f8" opacity=".18"/>
+          <circle id="q-dot"  cx="310" cy="93" r="8"  fill="#4493f8" stroke="#0d1117" stroke-width="2"/>
+      </svg>
+      <div class="gauge-caption">
+        <div class="gauge-verdict" id="quadVerdict">High-confidence, conservative</div>
+        <div class="gauge-interp" id="quadInterp"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TWO BREAKDOWNS: ACCURACY (left) | BIAS (right) -->
+  <div class="top-row">
+
+    <!-- OVERALL ACCURACY -->
+    <div class="panel score-panel">
+      <h2>Overall Accuracy — How close guidance lands</h2>
+      <div class="score-big">
+        <span class="score-num" id="overallScore">95</span>
+      </div>
+      <div class="score-verdict" id="accVerdict"><span class="sv-hi">High accuracy</span> — results land in-range or just above</div>
+      <svg class="mini-gauge" viewBox="0 0 320 18" aria-hidden="true">
+        <line x1="10" y1="11" x2="310" y2="11" stroke="#2a313c" stroke-width="4" stroke-linecap="round"/>
+        <line id="accFill" x1="10" y1="11" x2="10" y2="11" stroke="#30a46c" stroke-width="4" stroke-linecap="round"/>
+        <polygon id="accArrow" points="-4,2 4,2 0,8" fill="#30a46c" transform="translate(10,0)"/>
+      </svg>
+      <div class="gauge-labels"><span><b>0</b> far from guidance</span><span><b>100</b> lands exactly on guidance</span></div>
+
+      <div class="metrics">
+        <div class="m-group">Accuracy</div>
+        <div class="metric">
+          <div class="m-val" id="subQuant">—</div>
+          <div><div class="m-name">Quantitative guidance</div></div>
+        </div>
+        <div class="metric">
+          <div class="m-val" id="subDir">—</div>
+          <div><div class="m-name">Directional call</div></div>
+        </div>
+
+        <div class="m-group">Risk &amp; confidence</div>
+        <div class="metric clickable" onclick="openFilter('misses')">
+          <div class="m-val" id="accMiss">—</div>
+          <div><div class="m-name">Confirmed misses</div></div>
+        </div>
+        <div class="metric clickable" onclick="openFilter('pending')">
+          <div class="m-val" id="accPending">—</div>
+          <div><div class="m-name">Pending / unverifiable</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GUIDANCE BIAS -->
+    <div class="panel score-panel">
+      <h2>Guidance Bias — the adjustment to apply</h2>
+      <div class="score-big">
+        <span class="score-num" id="biasWord" style="color:var(--blue)">73</span>
+        <span class="score-den" id="biasDen">/ 100</span>
+      </div>
+      <div class="score-verdict" id="biasVerdict"><span class="sv-hi" style="color:var(--blue)">Conservative</span> — leans beats</div>
+      <svg class="mini-gauge" viewBox="0 0 320 18" aria-hidden="true">
+        <line x1="10" y1="11" x2="310" y2="11" stroke="#2a313c" stroke-width="3" stroke-linecap="round"/>
+        <line x1="160" y1="5" x2="160" y2="17" stroke="#5c6470" stroke-width="1.5"/>
+        <circle id="biasDot" cx="160" cy="11" r="4.5" fill="#4493f8" stroke="#0d1117" stroke-width="1.5"/>
+      </svg>
+      <div class="gauge-labels"><span><b>−10</b> always misses</span><span><b>0</b> calibrated</span><span><b>+10</b> always beats</span></div>
+
+      <div class="metrics">
+        <div class="m-group">Direction</div>
+        <div class="metric">
+          <div class="m-val" id="biasQuant">—</div>
+          <div><div class="m-name">Quantitative guidance</div></div>
+        </div>
+        <div class="metric">
+          <div class="m-val" id="biasDir">—</div>
+          <div><div class="m-name">Directional call</div></div>
+        </div>
+
+        <div class="m-group">Watch-outs</div>
+        <div class="metric clickable" onclick="openFilter('misses','quant')">
+          <div class="m-val" id="mQuantMiss">—</div>
+          <div><div class="m-name">Quant guides below range</div></div>
+        </div>
+        <div class="metric clickable" onclick="openFilter('misses','dir')">
+          <div class="m-val" id="mDirMiss">—</div>
+          <div><div class="m-name">Directional calls that missed</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACCURACY BY TRANSCRIPT -->
+  <div class="panel section-gap">
+    <h2>Accuracy &amp; Bias by Transcript <span class="hint">switch accuracy / bias · click a cell ↗</span></h2>
+    <div class="qa-controls" style="margin-bottom:14px;">
+      <label class="qa-label">Show
+        <select id="acc-metric" onchange="applyMatrix()">
+          <option value="accuracy">Accuracy score</option>
+          <option value="bias">Bias index</option>
+        </select>
+      </label>
+      <span id="pred-fnote" class="qa-fnote"></span>
+    </div>
+    <table id="acc-matrix"></table>
+
+    <div class="legend" id="acc-legend"></div>
+  </div>
+
+  <!-- Q&A RESPONSE QUALITY -->
+  <div class="panel section-gap">
+    <h2>Q&amp;A Response Quality <span class="hint">click a call to inspect every question ↗</span></h2>
+    <div class="qa-controls">
+      <span id="qa-fnote" class="qa-fnote"></span>
+    </div>
+    <div id="qa-chart" class="qa-chart"></div>
+    <div class="legend">
+      <div class="item"><span class="swatch" style="background:var(--red);border-color:var(--red)"></span>Evaded — non-answer, redirect, or deferred indefinitely</div>
+      <div class="item"><span class="swatch" style="background:var(--amber);border-color:var(--amber)"></span>Partial — ducked a sub-question or vague where concrete asked</div>
+      <div class="item"><span class="swatch" style="background:var(--green);border-color:var(--green)"></span>Answered — addressed directly with substance</div>
+    </div>
+  </div>
+
+  <!-- COVERAGE -->
+  <div class="panel">
+    <h2>Transcript Coverage <span class="hint">click a loaded quarter to inspect predictions ↗</span></h2>
+    <table id="cov-matrix"></table>
+
+    <div class="legend">
+      <div class="item"><span class="swatch" style="background:var(--green-dim);border-color:rgba(48,164,108,.4)"></span>On Hand — loaded &amp; parsed</div>
+      <div class="item"><span class="swatch" style="background:var(--red-dim);border-color:rgba(229,72,77,.4)"></span>Missing — should have, gap in coverage</div>
+      <div class="item"><span class="swatch" style="background:var(--panel-2);border:1px dashed var(--border)"></span>Not Released — future quarter</div>
+    </div>
+  </div>
+
+  <footer id="footer-note"></footer>
+
+</div>
+
+<!-- ============ DETAIL MODAL ============ -->
+<div class="modal-backdrop" id="modal" onclick="if(event.target===this)closeTx()">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div>
+        <div class="mh-q" id="m-title">—</div>
+        <div class="mh-date" id="m-date">—</div>
+        <div class="modal-chips" id="m-chips"></div>
+      </div>
+      <button class="modal-close" onclick="closeTx()" aria-label="Close">×</button>
+    </div>
+    <div class="modal-note" id="m-note"></div>
+    <div class="modal-body" id="m-body"></div>
+  </div>
+</div>
+
+<script>
+const DATA = {
+ "company": {
+  "ticker": "PLD",
+  "name": "Prologis, Inc.",
+  "exchange": "NYSE",
+  "tagline": "Transcript Reliability",
+  "sector": "Industrial REIT",
+  "coverageNote": "full-year 2025 coverage",
+  "asOf": "Jun 2026"
+ },
+ "config": {
+  "points": {
+   "accurate": 100,
+   "beats": 80,
+   "misses": 25
+  }
+ },
+ "execs": {
+  "Moghadam": "Hamid Moghadam",
+  "Letter": "Dan Letter",
+  "Arndt": "Tim Arndt (CFO)",
+  "Caton": "Chris Caton (Research)"
+ },
+ "transcripts": [
+  {
+   "id": "q1-2025",
+   "name": "Q1 2025 Earnings Call",
+   "label": "Q1 2025",
+   "sub": "Apr '25",
+   "date": "April 16, 2025",
+   "quarter": "Q1",
+   "year": 2025,
+   "note": "Guidance issued during the post-April-2 (\"Liberation Day\") tariff shock. Management deliberately held earnings guidance and CUT capital-deployment guidance, citing a wide range of outcomes. As the shock faded, headline FFO landed at the top end while the cautious deployment/occupancy guides were beaten handily.",
+   "quantTip": "FY25 guidance held through tariff shock; landed at top end. Starts/occupancy were sandbagged → beats.",
+   "dirTip": "Mexico ✓, data-center demand ✓, e-commerce share ✓, solar 1GW ✓, supply tightening ✓.",
+   "quantRows": [
+    {
+     "p": "Core FFO/sh, incl. net promotes (FY25)",
+     "pred": "$5.65–$5.81",
+     "truth": "~$5.81 — finished top end",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Fourth quarter core FFO was $1.44 per share, including net promote expense and $1.46 per share, excluding net promote expense, finishing the year at the top end of both our most recent and inaugural guidance ranges.",
+     "page": 5
+    },
+    {
+     "p": "Core FFO/sh, excl. net promotes (FY25)",
+     "pred": "$5.70–$5.86",
+     "truth": "~$5.86 — top end",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Fourth quarter core FFO was $1.44 per share, including net promote expense and $1.46 per share, excluding net promote expense, finishing the year at the top end of both our most recent and inaugural guidance ranges.",
+     "page": 5
+    },
+    {
+     "p": "Development starts (cut on tariff fear)",
+     "pred": "$1.5B–$2.0B",
+     "truth": "$3.1B FY25 (O&M)",
+     "src": "Q2–Q4'25",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "For the year, we started $3.1 billion where build-to-suits represented an impressive 61%.",
+     "page": 5
+    },
+    {
+     "p": "Combined contribution & disposition",
+     "pred": "$0.4B–$1.0B",
+     "truth": "raised to $1.5–2.25B; ~$2B+",
+     "src": "Q3–Q4'25",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "We are also increasing our combined disposition and contribution guidance by $500 million to a range of $1.5 billion to $2.25 billion at our share.",
+     "page": 6
+    },
+    {
+     "p": "Development gain",
+     "pred": "$100M–$250M",
+     "truth": "raised through year",
+     "src": "Q2–Q3'25",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "G&A expense (FY25)",
+     "pred": "$450M–$470M",
+     "truth": "held; ~$460–470M",
+     "src": "Q3'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "We are increasing our G&A guidance to a range of $460 million to $470 million and also increasing our strategic capital revenue guidance to a range of $580 million to $590 million.",
+     "page": 6
+    },
+    {
+     "p": "Occupancy path (stress case)",
+     "pred": "drop & stay low",
+     "truth": "rose to 95.8% period-end",
+     "src": "Q4'25",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "On an owned and managed basis, average occupancy was 95.3% for the quarter and 95% for the full year, with period end finishing the year at 95.8%.",
+     "page": 5
+    }
+   ],
+   "dirRows": [
+    {
+     "p": "Mexico a big beneficiary of trade shifts",
+     "pred": "outperform",
+     "truth": "Mexico City a top rent-growth market",
+     "src": "Q3'25, Q1'26",
+     "status": "accurate",
+     "by": [
+      "Moghadam"
+     ],
+     "quote": "Houston, Columbus, also outside the U.S. places in Latin America like Sao Paulo and the Mexico City, these are the leading geographies for rent growth.",
+     "page": 10
+    },
+    {
+     "p": "Data-center start activity to report in Q2",
+     "pred": "starts coming",
+     "truth": "$300M Austin DC start in Q2",
+     "src": "Q2'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "$300 million of the starts relate to an incremental investment in our ongoing data center development in Austin, Texas with a top hyperscaler.",
+     "page": 5
+    },
+    {
+     "p": "E-commerce to take more share",
+     "pred": "share gains",
+     "truth": "~20% of leasing; best yr since '21",
+     "src": "Q4'25 call",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "E-commerce remains a meaningful driver of this demand, representing approximately 20% of our new leasing activity over the last year, making 2025 its best year since 2021.",
+     "page": 6
+    },
+    {
+     "p": "Solar/storage to hit 1 GW goal this year",
+     "pred": "reach 1 GW",
+     "truth": "1.1 GW — surpassed goal",
+     "src": "Q4'25 call",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "In our Energy business, we delivered another strong quarter lifting total installed capacity to 1.1 gigawatts, achieving and surpassing our 1-gigawatt goal set 4 years ago.",
+     "page": 5
+    },
+    {
+     "p": "Replacement-cost rents up → less future supply",
+     "pred": "supply tightens",
+     "truth": "pipeline 1.7% of stock vs 2.6% avg",
+     "src": "Q3'25–Q1'26",
+     "status": "accurate",
+     "by": [
+      "Moghadam"
+     ],
+     "quote": "The U.S. vacancy rate was flat sequentially at 7.5%, aided by lower completion levels as the construction pipeline remains favorable at just 1.7% of stock compared to a 10-year average of 2.6%.",
+     "page": 5
+    },
+    {
+     "p": "3PL utilization rising (83% → 90%+)",
+     "pred": "utilization climbs",
+     "truth": "built to ~85%; 3PLs ~⅓ of leasing",
+     "src": "Q2'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Utilization that built in the quarter, 85%, up 50 basis points, that's a meaningful increase and is approaching a 2-year trend. … 3PLs accounted for about 1/3 of our leasing in the second quarter.",
+     "page": 9
+    },
+    {
+     "p": "Transaction opportunities in ~6–9 months",
+     "pred": "deals re-emerge",
+     "truth": "txn volumes +25% YoY by Q4",
+     "src": "Q3–Q4'25",
+     "status": "accurate",
+     "by": [
+      "Moghadam"
+     ],
+     "quote": "The transaction market has been surprisingly resilient. As a matter of fact, volumes in '25 are up about 25% year-over-year.",
+     "page": 13
+    }
+   ],
+   "qaRows": [
+    {
+     "analyst": "Tom Catherwood",
+     "firm": "BTIG",
+     "q": "Are there lessons from prior disruptions/2017 tariffs to gauge consumption and demand, and what are the risks to consumers?",
+     "cls": "partial",
+     "by": [
+      "Moghadam"
+     ],
+     "note": "Declined recession call; deferred consumer-risk to other sources"
+    },
+    {
+     "analyst": "Steve Sakwa",
+     "firm": "Evercore ISI",
+     "q": "Can you bridge the wider-than-expected spot occupancy decline and the occupancy cadence for the rest of the year?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Ronald Kamdem",
+     "firm": "Morgan Stanley",
+     "q": "How are you thinking about 3PLs in the Inland Empire West and what assumptions are baked into the stress test?",
+     "cls": "partial",
+     "by": [
+      "Caton",
+      "Moghadam"
+     ],
+     "note": "Sized Asian-3PL rent exposure but gave no IE West specifics"
+    },
+    {
+     "analyst": "Michael Goldsmith",
+     "firm": "UBS",
+     "q": "What does Amazon being back in the market mean for demand and pricing power?",
+     "cls": "partial",
+     "by": [
+      "Letter"
+     ],
+     "note": "Addressed demand; skipped pricing-power impact"
+    },
+    {
+     "analyst": "Jason (for Craig Mailman)",
+     "firm": "Citi",
+     "q": "Can you detail the opportunities the company is looking to lean into?",
+     "cls": "partial",
+     "by": [
+      "Moghadam"
+     ],
+     "note": "Said too soon, opportunities 6-9 months out; no specifics"
+    },
+    {
+     "analyst": "Caitlin Burrows",
+     "firm": "Goldman Sachs",
+     "q": "On lease gestation, who is making decisions today versus dragging them out and why?",
+     "cls": "answered",
+     "by": [
+      "Caton",
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Vikram Malhotra",
+     "firm": "Mizuho",
+     "q": "Can you give more color on stress-test inputs and where market rents and net absorption shook out for the quarter?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Caton",
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Ki Bin Kim",
+     "firm": "Truist Securities",
+     "q": "What level of import tariffs can your average customer bear, and is 10% a win or does it need to be 5%?",
+     "cls": "partial",
+     "by": [
+      "Moghadam"
+     ],
+     "note": "Called it speculation; no concrete bearable-tariff threshold"
+    },
+    {
+     "analyst": "Vince Tibone",
+     "firm": "Green Street",
+     "q": "Can you elaborate on the remark that a disconnected world requires more warehouse space?",
+     "cls": "answered",
+     "by": [
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Blaine Heck",
+     "firm": "Wells Fargo",
+     "q": "Are you seeing changes in fund-investor demand, allocations, and potential redemption requests?",
+     "cls": "answered",
+     "by": [
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Mike Mueller",
+     "firm": "JPMorgan",
+     "q": "How will UPS's downsizing of its Amazon exposure impact you over the next couple of years?",
+     "cls": "evaded",
+     "by": [
+      "Moghadam"
+     ],
+     "note": "Said not in discussions, told analyst to ask UPS"
+    },
+    {
+     "analyst": "Samir Khanal",
+     "firm": "Bank of America",
+     "q": "Why is sub-100,000-sf occupancy lower at 92%, and which markets face more challenges?",
+     "cls": "answered",
+     "by": [
+      "Letter",
+      "Caton",
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Brendan Lynch",
+     "firm": "Barclays",
+     "q": "What's the cadence for cash same-store NOI through the rest of the year given strong Q1 versus 4.5% guidance?",
+     "cls": "partial",
+     "by": [
+      "Arndt",
+      "Moghadam"
+     ],
+     "note": "Explained drivers but gave no quarterly cadence figures"
+    },
+    {
+     "analyst": "Michael Carroll",
+     "firm": "RBC Capital Markets",
+     "q": "How long from lease signing to commencement, and when would an April slowdown hit occupancy (2Q or 3Q)?",
+     "cls": "partial",
+     "by": [
+      "Caton",
+      "Moghadam"
+     ],
+     "note": "Gave gestation ranges; didn't pin 2Q-vs-3Q timing"
+    },
+    {
+     "analyst": "John Kim",
+     "firm": "BMO Capital Markets",
+     "q": "If tariff uncertainty resolves, will demand fully recover, or were tenants cautious pre-April-2 for other reasons?",
+     "cls": "answered",
+     "by": [
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Nicholas Yulico",
+     "firm": "Scotiabank",
+     "q": "Should we read Q1 net absorption of 21M (vs 27M year-ago) as the market being weaker year-over-year?",
+     "cls": "answered",
+     "by": [
+      "Caton",
+      "Moghadam",
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Steve Sakwa",
+     "firm": "Evercore ISI",
+     "q": "What level of leasing activity are you assuming in your base-case guidance through year-end?",
+     "cls": "evaded",
+     "by": [
+      "Arndt"
+     ],
+     "note": "Said hard to put a number, called it unknowable"
+    }
+   ]
+  },
+  {
+   "id": "q2-2025",
+   "name": "Q2 2025 Earnings Call",
+   "label": "Q2 2025",
+   "sub": "Jul '25",
+   "date": "July 16, 2025",
+   "quarter": "Q2",
+   "year": 2025,
+   "note": "First post-shock raise — management narrowed and lifted FY25 guidance. Nearly every metric beat. NOTE: the −16% headline EPS vs consensus was a consensus artifact; Core FFO of $1.46/$1.47 came in AHEAD of the company's own forecast.",
+   "quantTip": "Raised & narrowed FY25 guidance; nearly every metric beat. (−16% consensus miss was a consensus artifact, not a guidance miss.)",
+   "dirTip": "Vacancy peaking ~7.4% ✓, LatAm outperformance ✓, build-to-suit strength ✓, demand piling up → record leasing ✓.",
+   "quantRows": [
+    {
+     "p": "Core FFO/sh, incl. net promotes (FY25)",
+     "pred": "$5.75–$5.80",
+     "truth": "~$5.81 — top end",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Fourth quarter core FFO was $1.44 per share, including net promote expense and $1.46 per share, excluding net promote expense, finishing the year at the top end of both our most recent and inaugural guidance ranges.",
+     "page": 5
+    },
+    {
+     "p": "Core FFO/sh, excl. net promotes (FY25)",
+     "pred": "$5.80–$5.85",
+     "truth": "~$5.86 — above top",
+     "src": "Q4'25 actuals",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Fourth quarter core FFO was $1.44 per share, including net promote expense and $1.46 per share, excluding net promote expense, finishing the year at the top end of both our most recent and inaugural guidance ranges.",
+     "page": 5
+    },
+    {
+     "p": "Average occupancy (FY25)",
+     "pred": "94.75–95.25%",
+     "truth": "95.0% avg · 95.8% period-end",
+     "src": "Q4'25 actuals",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "On an owned and managed basis, average occupancy was 95.3% for the quarter and 95% for the full year, with period end finishing the year at 95.8%.",
+     "page": 5
+    },
+    {
+     "p": "Same-store NOI, net effective (FY25)",
+     "pred": "3.75–4.25%",
+     "truth": "4.8% FY",
+     "src": "Q4'25 actuals",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Same-store NOI growth was 4.7% on a net effective basis and 5.7% on a cash basis, each ahead of the midpoint of guidance. And for the full year, net effective same-store growth was 4.8%, hitting the top end of our range.",
+     "page": 5
+    },
+    {
+     "p": "Same-store NOI, cash (FY25)",
+     "pred": "4.25–4.75%",
+     "truth": "~5%+ FY (Q4 5.7%)",
+     "src": "Q4'25 actuals",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Same-store NOI growth was 4.7% on a net effective basis and 5.7% on a cash basis, each ahead of the midpoint of guidance. And for the full year, net effective same-store growth was 4.8%, hitting the top end of our range.",
+     "page": 5
+    },
+    {
+     "p": "Strategic capital revenue (FY25)",
+     "pred": "$570M–$590M",
+     "truth": "~$590M",
+     "src": "Q3–Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "...also increasing our strategic capital revenue guidance to a range of $580 million to $590 million.",
+     "page": 6
+    },
+    {
+     "p": "Development starts (raised)",
+     "pred": "$2.25B–$2.75B",
+     "truth": "$3.1B FY25",
+     "src": "Q4'25 actuals",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "For the year, we started $3.1 billion where build-to-suits represented an impressive 61%.",
+     "page": 5
+    },
+    {
+     "p": "GAAP EPS (FY25)",
+     "pred": "$3.00–$3.15",
+     "truth": "raised to $3.40–3.50; higher actual",
+     "src": "Q3–Q4'25",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "In total, our guidance is for GAAP earnings to range between $3.40 and $3.50 per share.",
+     "page": 6
+    },
+    {
+     "p": "U.S. net absorption (FY25, Caton)",
+     "pred": "75M–100M sq ft",
+     "truth": "155M sq ft actual",
+     "src": "Q4'25",
+     "status": "beats",
+     "by": [
+      "Caton"
+     ],
+     "quote": "New demand is the key variable here, and we expect net absorption to approach 200 million square feet in '26 versus 155 million last year.",
+     "page": 9
+    },
+    {
+     "p": "Bad debt, balance of year",
+     "pred": "~40 bps",
+     "truth": "~40s bps",
+     "src": "Q3–Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Bad debt expense is elevated... our experience is probably going to be 40s in terms of basis points on revenue, well below some of the higher numbers we had seen in past crises.",
+     "page": 12
+    }
+   ],
+   "dirRows": [
+    {
+     "p": "Market vacancy peaking in the mid-7s (~7.4%)",
+     "pred": "peak ~7.4%",
+     "truth": "7.4% year-end — topped out",
+     "src": "Q4'25",
+     "status": "accurate",
+     "by": [
+      "Moghadam"
+     ],
+     "quote": "Higher absorption levels, which exceeded completions for the first time since 2022, resulted in a decline in U.S. vacancy to 7.4%.",
+     "page": 6
+    },
+    {
+     "p": "Demand \"piling up,\" releases with clarity",
+     "pred": "demand builds",
+     "truth": "record leasing Q3 & Q4",
+     "src": "Q3–Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt",
+      "Caton"
+     ],
+     "quote": "We had a record quarter for leasing with signings of nearly 62 million square feet, an uptick in portfolio occupancy and another very strong quarter in rent change.",
+     "page": 4
+    },
+    {
+     "p": "Build-to-suit \"strongest in my career\"",
+     "pred": "BTS surge",
+     "truth": "BTS 61% of $3.1B FY starts",
+     "src": "Q3–Q4'25",
+     "status": "accurate",
+     "by": [
+      "Moghadam"
+     ],
+     "quote": "For the year, we started $3.1 billion where build-to-suits represented an impressive 61%.",
+     "page": 5
+    },
+    {
+     "p": "Mexico City / São Paulo / Brazil outperforming",
+     "pred": "LatAm leads",
+     "truth": "LatAm highest same-store growth",
+     "src": "Q3–Q4'25",
+     "status": "accurate",
+     "by": [
+      "Caton",
+      "Moghadam"
+     ],
+     "quote": "In Latin America, consumption trends in both Mexico and Brazil remain robust, supporting high occupancy and ongoing rent growth.",
+     "page": 6
+    },
+    {
+     "p": "SoCal to bounce off an exaggerated bottom",
+     "pred": "SoCal recovers",
+     "truth": "improving, IE>LA; still lagging",
+     "src": "Q3'25–Q1'26",
+     "status": "accurate",
+     "by": [
+      "Moghadam"
+     ],
+     "quote": "Southern California is performing in line with our expectations, which is to say it is improving but will lag other markets. We're seeing stronger leasing activity and a more constructive tone from customers.",
+     "page": 6
+    },
+    {
+     "p": "Pricing power returns near ~5% vacancy",
+     "pred": "at ~5% vac",
+     "truth": "vacancy still 7.4% — not reached",
+     "src": "open",
+     "status": "pending",
+     "by": [
+      "Moghadam"
+     ]
+    },
+    {
+     "p": "Concessions / free rent normalize toward ~3%",
+     "pred": "~3% free rent",
+     "truth": "still elevated in Q1'26",
+     "src": "open",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Warehouse power demand 5 → 25 kWh/sf over time",
+     "pred": "5x over time",
+     "truth": "long-term structural call",
+     "src": "open",
+     "status": "pending",
+     "by": [
+      "Moghadam"
+     ]
+    }
+   ],
+   "qaRows": [
+    {
+     "analyst": "Ronald Kamdem",
+     "firm": "Morgan Stanley",
+     "q": "What is the post-Liberation Day demand picture, and how does it tie to higher development starts and acquisitions?",
+     "cls": "answered",
+     "by": [
+      "Caton",
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Steve Sakwa",
+     "firm": "Evercore ISI",
+     "q": "What was the cadence and exit velocity of leasing through Q2 and into July?",
+     "cls": "partial",
+     "by": [
+      "Letter",
+      "Moghadam"
+     ],
+     "note": "Declined to give July/monthly figures, called stat unreliable"
+    },
+    {
+     "analyst": "Caitlin Burrows",
+     "firm": "Goldman Sachs",
+     "q": "What specifically is better than expected driving the FFO guidance raise if occupancy and pricing are unchanged?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Michael Goldsmith",
+     "firm": "UBS",
+     "q": "What is the timing for the growing pipeline to convert into signed leases, and what would trigger conversion?",
+     "cls": "partial",
+     "by": [
+      "Caton",
+      "Arndt"
+     ],
+     "note": "No timing given; deferred to macro clarity over balance of year"
+    },
+    {
+     "analyst": "Tom Catherwood",
+     "firm": "BTIG",
+     "q": "What explains the bifurcation between rising utilization/proposals and the falling IBI activity index?",
+     "cls": "answered",
+     "by": [
+      "Caton"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Craig Mailman",
+     "firm": "Citi",
+     "q": "At what point does the tenant logjam break, and where do you peg probability of acceleration into 2026?",
+     "cls": "evaded",
+     "by": [
+      "Moghadam"
+     ],
+     "note": "Refused near-term probability; pivoted to multi-year thesis"
+    },
+    {
+     "analyst": "Ki Bin Kim",
+     "firm": "Truist Securities",
+     "q": "What is the renewal-versus-new mix and historical conversion rate of the 136M sq ft proposal pipeline?",
+     "cls": "partial",
+     "by": [
+      "Moghadam",
+      "Caton",
+      "Arndt"
+     ],
+     "note": "No conversion rate or mix percentages given"
+    },
+    {
+     "analyst": "Vikram Malhotra",
+     "firm": "Mizuho",
+     "q": "Over 2-3 years, what scenario drives rent inflection and what is normalized net absorption?",
+     "cls": "answered",
+     "by": [
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Nick Thillman",
+     "firm": "Baird",
+     "q": "What is the bad debt update through Q2 and any tenant credit issues by size or business type?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Blaine Heck",
+     "firm": "Wells Fargo",
+     "q": "Which specific geographic markets could flip fastest from choppy to competitive, and how quickly?",
+     "cls": "answered",
+     "by": [
+      "Moghadam",
+      "Caton"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Mike Mueller",
+     "firm": "JPMorgan",
+     "q": "Will tariff dynamics cause a pivot back to regional markets sold after the AMB merger?",
+     "cls": "answered",
+     "by": [
+      "Moghadam",
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Samir Khanal",
+     "firm": "Bank of America",
+     "q": "What acquisition opportunities, pricing, and underwriting assumptions are you seeing on the transaction side?",
+     "cls": "partial",
+     "by": [
+      "Letter",
+      "Moghadam"
+     ],
+     "note": "Gave pricing/cap rates but skipped underwriting occupancy/rent assumptions"
+    },
+    {
+     "analyst": "Vince Tibone",
+     "firm": "Green Street",
+     "q": "What is driving the same-store growth deceleration to ~3.5% in the back half?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Brendan Lynch",
+     "firm": "Barclays",
+     "q": "What are expectations for a second-half occupancy inflection by region?",
+     "cls": "partial",
+     "by": [
+      "Moghadam",
+      "Arndt"
+     ],
+     "note": "Discussed Asia/China but gave no second-half inflection outlook"
+    },
+    {
+     "analyst": "Jon Petersen",
+     "firm": "Jefferies",
+     "q": "How prevalent are higher power demands from warehouse automation and how are you managing them?",
+     "cls": "answered",
+     "by": [
+      "Moghadam",
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Greg McGinniss",
+     "firm": "Scotiabank",
+     "q": "Who are the end users driving demand and why are they choosing build-to-suit over vacant space?",
+     "cls": "answered",
+     "by": [
+      "Caton"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Todd Thomas",
+     "firm": "KeyBanc Capital Markets",
+     "q": "What is the full-year net absorption view, and how is 3PL leasing activity trending?",
+     "cls": "answered",
+     "by": [
+      "Caton",
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "John Kim",
+     "firm": "BMO Capital Markets",
+     "q": "Were there changes to lease terms/escalators/concessions post-Liberation Day, and outlook on termination income?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Jamie Feldman",
+     "firm": "Wells Fargo",
+     "q": "What are the key overhangs on decision-making that need to clear for tenants to get more aggressive?",
+     "cls": "answered",
+     "by": [
+      "Moghadam"
+     ],
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "q3-2025",
+   "name": "Q3 2025 Earnings Call",
+   "label": "Q3 2025",
+   "sub": "Oct '25",
+   "date": "October 15, 2025",
+   "quarter": "Q3",
+   "year": 2025,
+   "note": "Near year-end — the tightest and best-calibrated guidance of the year (Hamid's final call as CEO). The occupancy midpoint and development-start range landed essentially on the nose; the year's recovery/inflection thesis was confirmed by Q4'25 and Q1'26.",
+   "quantTip": "Tightest guidance of the year — occupancy midpoint & starts landed essentially on the nose.",
+   "dirTip": "Inflection call ✓, occupancy sustains ✓, data-center starts coming ✓, LatAm ✓, bad debt ✓.",
+   "quantRows": [
+    {
+     "p": "Core FFO/sh, incl. net promotes (FY25)",
+     "pred": "$5.78–$5.81",
+     "truth": "~$5.81 — top end",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Fourth quarter core FFO was $1.44 per share, including net promote expense and $1.46 per share, excluding net promote expense, finishing the year at the top end of both our most recent and inaugural guidance ranges.",
+     "page": 5
+    },
+    {
+     "p": "Core FFO/sh, excl. net promotes (FY25)",
+     "pred": "$5.83–$5.86",
+     "truth": "~$5.86 — top end",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Fourth quarter core FFO was $1.44 per share, including net promote expense and $1.46 per share, excluding net promote expense, finishing the year at the top end of both our most recent and inaugural guidance ranges.",
+     "page": 5
+    },
+    {
+     "p": "Average occupancy (FY25)",
+     "pred": "midpoint 95%",
+     "truth": "95.0% actual — on the nose",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "On an owned and managed basis, average occupancy was 95.3% for the quarter and 95% for the full year, with period end finishing the year at 95.8%.",
+     "page": 5
+    },
+    {
+     "p": "Same-store NOI, net effective (FY25)",
+     "pred": "4.25–4.75%",
+     "truth": "4.8% — just above",
+     "src": "Q4'25 actuals",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Same-store NOI growth was 4.7% on a net effective basis and 5.7% on a cash basis, each ahead of the midpoint of guidance. And for the full year, net effective same-store growth was 4.8%, hitting the top end of our range.",
+     "page": 5
+    },
+    {
+     "p": "Same-store NOI, cash (FY25)",
+     "pred": "4.75–5.25%",
+     "truth": "~5%+ FY",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Same-store NOI growth was 4.7% on a net effective basis and 5.7% on a cash basis, each ahead of the midpoint of guidance.",
+     "page": 5
+    },
+    {
+     "p": "Development starts",
+     "pred": "$2.75B–$3.25B",
+     "truth": "$3.1B — in range",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "For the year, we started $3.1 billion where build-to-suits represented an impressive 61%.",
+     "page": 5
+    },
+    {
+     "p": "Combined contribution & disposition",
+     "pred": "$1.5B–$2.25B",
+     "truth": "~$2B actual",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Strategic capital revenue (FY25)",
+     "pred": "$580M–$590M",
+     "truth": "~$590M",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "GAAP EPS (FY25)",
+     "pred": "$3.40–$3.50",
+     "truth": "~$3.50+ actual",
+     "src": "Q4'25 actuals",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "U.S. net absorption (FY25)",
+     "pred": "~125M sq ft",
+     "truth": "155M sq ft actual",
+     "src": "Q4'25",
+     "status": "beats",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "New demand is the key variable here, and we expect net absorption to approach 200 million square feet in '26 versus 155 million last year.",
+     "page": 9
+    },
+    {
+     "p": "Normal quarterly leasing velocity",
+     "pred": "~60M sq ft",
+     "truth": "Q4 signed 57M",
+     "src": "Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Our teams performed exceptionally well, signing 57 million square feet of leases in the quarter and driving occupancy toward 96%, further widening our out-performance versus the market.",
+     "page": 5
+    }
+   ],
+   "dirRows": [
+    {
+     "p": "Market has found footing; inflection in occ & rent",
+     "pred": "inflection",
+     "truth": "\"vacancy peaked, rents inflecting\"",
+     "src": "Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Improved customer sentiment, together with better-than-expected market conditions, reinforces our view that vacancy has peaked and rents are beginning to inflect across many markets.",
+     "page": 5
+    },
+    {
+     "p": "Occupancy to sustain ~95%, build into '26",
+     "pred": "~95%+",
+     "truth": "95% avg · 95.8% period-end",
+     "src": "Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "On an owned and managed basis, average occupancy was 95.3% for the quarter and 95% for the full year, with period end finishing the year at 95.8%.",
+     "page": 5
+    },
+    {
+     "p": "Data center: every MW (3 yrs) in dialogue; starts coming",
+     "pred": "starts soon",
+     "truth": "2 DC starts + 1.3 GW LOI",
+     "src": "Q1'26",
+     "status": "accurate",
+     "by": [
+      "Arndt",
+      "Letter"
+     ],
+     "quote": "You saw these 2 starts that we announced this quarter. We've got 1.3 gigawatts of deals under LOI, and we're making further progress converting the pipeline. I feel really good about what we have going. And I think that accounts for the next 3 years' worth of business and everything we're hearing from our customers is they need the space.",
+     "page": 7
+    },
+    {
+     "p": "Market vacancy tops out ~7.5%",
+     "pred": "~7.5% peak",
+     "truth": "7.4% year-end",
+     "src": "Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Higher absorption levels, which exceeded completions for the first time since 2022, resulted in a decline in U.S. vacancy to 7.4%.",
+     "page": 6
+    },
+    {
+     "p": "LatAm (Brazil/Mexico) highest same-store growth",
+     "pred": "LatAm leads",
+     "truth": "confirmed",
+     "src": "Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "In Latin America, consumption trends in both Mexico and Brazil remain robust, supporting high occupancy and ongoing rent growth.",
+     "page": 6
+    },
+    {
+     "p": "SoCal lag near-term, outperform long-term",
+     "pred": "lag then lead",
+     "truth": "improving, still lagging",
+     "src": "Q4'25–Q1'26",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Southern California is performing in line with our expectations, which is to say it is improving but will lag other markets. We're seeing stronger leasing activity and a more constructive tone from customers.",
+     "page": 6
+    },
+    {
+     "p": "Bad debt running in the 40s bps",
+     "pred": "~40s bps",
+     "truth": "confirmed elevated 40s",
+     "src": "Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Spec lease-up ~7–8 mo, normalizing",
+     "pred": "normalizing",
+     "truth": "reaffirmed 7–9 mo",
+     "src": "Q4'25",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "Our Spec business is typically leasing up between 7 and 9 months. Long-term average would be 7. Recent years have been a little bit longer. I expect to see that tighten as market conditions do.",
+     "page": 14
+    },
+    {
+     "p": "Market rent growth maybe 2027 / rents bottoming",
+     "pred": "bottoming",
+     "truth": "first rent uptick in 2.5 yrs by Q1'26",
+     "src": "Q1'26",
+     "status": "accurate",
+     "by": [
+      "Moghadam",
+      "Arndt"
+     ],
+     "quote": "The rate of decline has slowed meaningfully, due in part by an uptick in market rents this quarter, the first increase in 2.5 years.",
+     "page": 5
+    }
+   ],
+   "qaRows": [
+    {
+     "analyst": "Jonathan Petersen",
+     "firm": "Jefferies",
+     "q": "What might the additional data center capitalization strategies look like, and what is your comfort level owning/operating data centers?",
+     "cls": "partial",
+     "by": [
+      "Letter",
+      "Arndt"
+     ],
+     "note": "No specifics on fund structure; deferred to coming quarters"
+    },
+    {
+     "analyst": "Michael Goldsmith",
+     "firm": "UBS",
+     "q": "How much of the 47M sf absorption was pent-up demand versus sustainable run rate, and what was leasing cadence through the quarter?",
+     "cls": "partial",
+     "by": [
+      "Arndt"
+     ],
+     "note": "Couldn't parse pent-up split; skipped intra-quarter cadence"
+    },
+    {
+     "analyst": "Stephen Sakwa",
+     "firm": "Evercore ISI",
+     "q": "Will supply and demand be in equilibrium next year, and what does that mean for market rent growth over 12 months?",
+     "cls": "partial",
+     "by": [
+      "Letter",
+      "Arndt"
+     ],
+     "note": "No specific rent growth number given"
+    },
+    {
+     "analyst": "Ronald Kamdem",
+     "firm": "Morgan Stanley",
+     "q": "Can you double-click on tenant categories and standout markets like Southern California?",
+     "cls": "answered",
+     "by": [
+      "Caton"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Nicholas Joseph",
+     "firm": "Citigroup",
+     "q": "How do you think about the normalized growth rate of owned data centers versus industrial?",
+     "cls": "partial",
+     "by": [
+      "Arndt"
+     ],
+     "note": "Reframed to reinvestment accretion; no owned DC growth rate"
+    },
+    {
+     "analyst": "Caitlin Burrows",
+     "firm": "Goldman Sachs",
+     "q": "Is market rent growth still a 2027 view, and is the compelling setup near-term or 2027?",
+     "cls": "answered",
+     "by": [
+      "Moghadam"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Vikram Malhotra",
+     "firm": "Mizuho",
+     "q": "What is the direction of Prologis occupancy into 4Q and next year, and is the big opportunity vacancy or rent growth?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Samir Khanal",
+     "firm": "BofA",
+     "q": "Are customers now comfortable making long-term decisions despite ongoing tariff volatility?",
+     "cls": "answered",
+     "by": [
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Nicholas Thillman",
+     "firm": "Robert W. Baird",
+     "q": "Are you seeing any credit risk or private-credit concerns in the portfolio or broader market?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Vince Tibone",
+     "firm": "Green Street",
+     "q": "How much data center development could you comfortably start or have under construction annually, and what's the constraint?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Blaine Heck",
+     "firm": "Wells Fargo",
+     "q": "What are your updated thoughts on the transaction market, acquisition opportunities, and cap rate/pricing movement?",
+     "cls": "answered",
+     "by": [
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Michael Mueller",
+     "firm": "JPMorgan",
+     "q": "What is the pace of spec development leasing today and are you seeing notable improvement?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Nicholas Yulico",
+     "firm": "Scotiabank",
+     "q": "What's driving the decline in rent change mark-to-market, and is occupancy-first renewal strategy affecting it with help coming at inflection?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Brendan Lynch",
+     "firm": "Barclays",
+     "q": "Across the daily-needs, cyclical, and structural tenant thirds, where are the biggest changes in leasing strength?",
+     "cls": "answered",
+     "by": [
+      "Caton"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Todd Thomas",
+     "firm": "KeyBanc",
+     "q": "What are the puts and takes behind the implied sequential 4Q core FFO decline and into 2026?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "John Kim",
+     "firm": "BMO Capital Markets",
+     "q": "Is the implied ~3.5% 4Q same-store NOI realistic despite improving occupancy, and how is solar income treated in same-store?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Craig Mailman",
+     "firm": "Citigroup",
+     "q": "How does same-store growth of a hyperscale data center portfolio compare to industrial, and when will average occupancy inflect back to 95%?",
+     "cls": "partial",
+     "by": [
+      "Arndt",
+      "Caton"
+     ],
+     "note": "Declined the DC same-store comparison; gave no occupancy timing"
+    }
+   ]
+  },
+  {
+   "id": "q4-2025",
+   "name": "Q4 2025 Earnings Call",
+   "label": "Q4 2025",
+   "sub": "Jan '26",
+   "date": "January 21, 2026",
+   "quarter": "Q4",
+   "year": 2025,
+   "note": "This call reports strong FY2025 actuals (which confirm the EARLIER calls' guidance) and sets initial FY2026 guidance. Because a call is scored on the predictions it MAKES, the FY26 quantitative guides are Pending. Near-term market calls are already confirmable via Q1'26.",
+   "quantTip": "This call sets FY2026 guidance — not yet verifiable as of Jun 2026.",
+   "dirTip": "Near-term calls confirmed by Q1'26 (vacancy peaked, Europe rent growth, DC starts); FY26 market calls still pending.",
+   "quantRows": [
+    {
+     "p": "Core FFO/sh, incl. net promotes (FY26)",
+     "pred": "$6.00–$6.20",
+     "truth": "raised to $6.07–6.23; Q1 beat",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Core FFO/sh, excl. net promotes (FY26)",
+     "pred": "$6.05–$6.25",
+     "truth": "raised to $6.12–6.28",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Average occupancy (FY26)",
+     "pred": "94.75–95.75%",
+     "truth": "Q1'26 95.3%; raised",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Same-store NOI, net effective (FY26)",
+     "pred": "4.25–5.25%",
+     "truth": "Q1'26 6.1% (early)",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Same-store NOI, cash (FY26)",
+     "pred": "5.75–6.75%",
+     "truth": "Q1'26 8.8% (early)",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Development starts (FY26, O&M; ~40% DC)",
+     "pred": "$4.0B–$5.0B",
+     "truth": "raised to $4.5–5.5B in Q1'26",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Strategic capital revenue (FY26)",
+     "pred": "$650M–$670M",
+     "truth": "raised to $660–680M",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "G&A expense (FY26)",
+     "pred": "$500M–$520M",
+     "truth": "$510–525M in Q1'26",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "GAAP EPS (FY26)",
+     "pred": "$3.70–$4.00",
+     "truth": "raised to $3.80–4.05",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    }
+   ],
+   "dirRows": [
+    {
+     "p": "Vacancy has peaked; rents inflecting in many markets",
+     "pred": "rents inflect",
+     "truth": "first market-rent rise in 2.5 yrs",
+     "src": "Q1'26",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "The rate of decline has slowed meaningfully, due in part by an uptick in market rents this quarter, the first increase in 2.5 years.",
+     "page": 5
+    },
+    {
+     "p": "Europe: first positive rent growth in 2 yrs, momentum",
+     "pred": "Europe inflects",
+     "truth": "W. Europe leading in Q1'26",
+     "src": "Q1'26",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "So first off, the Western European geographies of like Germany and the Netherlands are leading that marketplace. And we have the dialogue that was described in the prepared remarks, we have it globally, and that includes Europe and the tone there is positive.",
+     "page": 9
+    },
+    {
+     "p": "Data center: every MW in discussion; 1.2 GW LOI; solid year of starts",
+     "pred": "starts ramp",
+     "truth": "2 starts; 1.3 GW LOI in Q1'26",
+     "src": "Q1'26",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "We started $2.1 billion of new development, including $850 million in logistics and $1.3 billion in 2 data center projects. … Customer interest in our power sites is exceptional with 1.3 gigawatts under LOI and all of our power pipeline in some level of discussion.",
+     "page": 5
+    },
+    {
+     "p": "E-commerce ~20% of leasing — powerful tailwind",
+     "pred": "e-com strong",
+     "truth": "confirmed strong in Q1'26",
+     "src": "Q1'26",
+     "status": "accurate",
+     "by": [
+      "Arndt"
+     ],
+     "quote": "From a segment perspective, demand remains strong in essential goods and e-commerce, with increasing momentum among data center suppliers.",
+     "page": 6
+    },
+    {
+     "p": "Inland Empire outperforming LA; SoCal firming",
+     "pred": "SoCal firms",
+     "truth": "still lagging/bottoming in Q1'26",
+     "src": "Q1'26",
+     "status": "accurate",
+     "by": [
+      "Caton"
+     ],
+     "quote": "That is a market that is moving through the bottoming process. We're seeing the demand pick up. Vacancy is nearing trough, but it's just a bit too early for rents to increase on a broad base, but there are pockets that are firming.",
+     "page": 14
+    },
+    {
+     "p": "Net absorption to approach 200M sf in '26 (vs 155M)",
+     "pred": "~200M",
+     "truth": "Q1 only — too early",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Caton"
+     ]
+    },
+    {
+     "p": "U.S. vacancy toward 7.1–7.2% by end-2026",
+     "pred": "7.1–7.2%",
+     "truth": "7.5% flat in Q1'26",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Caton"
+     ]
+    },
+    {
+     "p": "10 GW power-pipeline universe (long-term)",
+     "pred": "10 GW",
+     "truth": "5.6 GW secured/advanced",
+     "src": "long-term",
+     "status": "pending",
+     "by": [
+      "Letter"
+     ]
+    }
+   ],
+   "qaRows": [
+    {
+     "analyst": "Blaine Heck",
+     "firm": "Wells Fargo",
+     "q": "What strategic changes come with your leadership, and timing/scope/earnings impact of new strategic capital vehicles including a data center fund?",
+     "cls": "partial",
+     "by": [
+      "Letter",
+      "Arndt"
+     ],
+     "note": "No scope, timing, or earnings impact on data center fund"
+    },
+    {
+     "analyst": "Michael Griffin",
+     "firm": "Evercore ISI",
+     "q": "Can you quantify your 2026 market rent growth assumption and whether rents dip in the first half then improve?",
+     "cls": "partial",
+     "by": [
+      "Caton"
+     ],
+     "note": "Gave vacancy figures, no quantified rent growth number"
+    },
+    {
+     "analyst": "Craig Mailman",
+     "firm": "Citigroup",
+     "q": "How many projects is the 1.2GW LOI, how much of start guidance is data centers vs warehouse, and is it near-term?",
+     "cls": "partial",
+     "by": [
+      "Arndt",
+      "Letter"
+     ],
+     "note": "Declined project count and 1.2GW timing breakdown"
+    },
+    {
+     "analyst": "Caitlin Burrows",
+     "firm": "Goldman Sachs",
+     "q": "Any update on the 10-gigawatt-in-10-years power trajectory and whether the pace could slow?",
+     "cls": "partial",
+     "by": [
+      "Letter"
+     ],
+     "note": "Reaffirmed 10GW but ducked pace/trajectory specifics"
+    },
+    {
+     "analyst": "Vikram Malhotra",
+     "firm": "Mizuho Securities",
+     "q": "What gives confidence in the occupancy build to hit guidance, and what offsets limit FFO growth this year?",
+     "cls": "partial",
+     "by": [
+      "Arndt"
+     ],
+     "note": "Addressed occupancy; ignored FFO growth offsets"
+    },
+    {
+     "analyst": "Samir Khanal",
+     "firm": "BofA Securities",
+     "q": "What drove the big occupancy pickup in Europe and Asia, particularly Japan, in 4Q?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Caton"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Ronald Kamdem",
+     "firm": "Morgan Stanley",
+     "q": "What does the capital deployment pipeline ramp look like and what's needed to increase the industrial run rate?",
+     "cls": "partial",
+     "by": [
+      "Letter",
+      "Arndt"
+     ],
+     "note": "Described process, no concrete ramp figures or triggers"
+    },
+    {
+     "analyst": "Nick Thillman",
+     "firm": "Robert W. Baird",
+     "q": "Is development still biased ex-US, and what percentage of the land bank is in the money for new starts?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Vince Tibone",
+     "firm": "Green Street",
+     "q": "Are the 1.2GW LOIs powered shell or turnkey, and how long until power in advanced-stage procurement is delivered?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Michael Goldsmith",
+     "firm": "UBS",
+     "q": "Why is the 2026 FFO guidance range wider, and how healthy is the Southern California market?",
+     "cls": "answered",
+     "by": [
+      "Arndt",
+      "Caton"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Mike Mueller",
+     "firm": "JPMorgan",
+     "q": "Do 2026 fund contribution expectations reflect only warehouse development or also the new vehicles?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Nicholas Yulico",
+     "firm": "Scotiabank",
+     "q": "Is same-store growth acceleration driven by easier occupancy comps or also mark-to-market capture?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Todd Thomas",
+     "firm": "KeyBanc",
+     "q": "What's the cadence and magnitude of stabilization-driven deployment drag in 2026, and does it ease toward 2027?",
+     "cls": "partial",
+     "by": [
+      "Arndt"
+     ],
+     "note": "Deferred magnitude to supplement, no quarterly cadence"
+    },
+    {
+     "analyst": "Brendan Lynch",
+     "firm": "Barclays",
+     "q": "How is the 5-plus gigawatts of power access dispersed geographically and where are the largest blocks?",
+     "cls": "partial",
+     "by": [
+      "Letter"
+     ],
+     "note": "Listed markets but not block sizes or largest concentrations"
+    },
+    {
+     "analyst": "John Kim",
+     "firm": "BMO Capital Markets",
+     "q": "What's the US vs international occupancy split in same-store guidance, and expected solar contribution toward the 2030 target?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "q1-2026",
+   "name": "Q1 2026 Earnings Call",
+   "label": "Q1 2026",
+   "sub": "Apr '26",
+   "date": "April 16, 2026",
+   "quarter": "Q1",
+   "year": 2026,
+   "note": "Most recent call. As of Jun 2026, FY2026 outcomes are not yet known — every prediction here resolves over the Q2–Q4 2026 calls. Q1 actuals are running ahead of guidance, consistent with the company's established conservative bias.",
+   "quantTip": "FY2026 guidance — resolves over the next three calls.",
+   "dirTip": "Too recent — verifies against Q2–Q4 2026.",
+   "quantRows": [
+    {
+     "p": "Core FFO/sh, incl. net promotes (FY26)",
+     "pred": "$6.07–$6.23",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Core FFO/sh, excl. net promotes (FY26)",
+     "pred": "$6.12–$6.28",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Net earnings/sh (FY26)",
+     "pred": "$3.80–$4.05",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Average occupancy (FY26)",
+     "pred": "95.0–95.75%",
+     "truth": "Q1 95.3%",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Same-store NOI, net effective (FY26)",
+     "pred": "4.75–5.5%",
+     "truth": "Q1 6.1% (early)",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Same-store NOI, cash (FY26)",
+     "pred": "6.25–7.0%",
+     "truth": "Q1 8.8% (early)",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Development starts (FY26, O&M; ~40% DC)",
+     "pred": "$4.5B–$5.5B",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Strategic capital revenue (FY26)",
+     "pred": "$660M–$680M",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "G&A expense (FY26)",
+     "pred": "$510M–$525M",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Full-year rent change, net effective",
+     "pred": "~40%",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    }
+   ],
+   "dirRows": [
+    {
+     "p": "Net absorption to approach 200M sf in '26; completions ~190M",
+     "pred": "~200M / 190M",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Caton"
+     ]
+    },
+    {
+     "p": "Vacancy to drift lower over '26 (from 7.5%)",
+     "pred": "drifts down",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt"
+     ]
+    },
+    {
+     "p": "Market rent growth to continue, uneven q/q",
+     "pred": "continues",
+     "truth": "first rise logged; rest open",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt",
+      "Caton"
+     ]
+    },
+    {
+     "p": "Data-center demand 5% → 10% of leasing — structural driver",
+     "pred": "structural",
+     "truth": "early-stage",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Caton"
+     ]
+    },
+    {
+     "p": "Large format (500k+ sf) 98% leased → rent growth there",
+     "pred": "rent growth",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Letter"
+     ]
+    },
+    {
+     "p": "SoCal tailing the market by 2–3 quarters",
+     "pred": "2–3q lag",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Arndt",
+      "Caton"
+     ]
+    },
+    {
+     "p": "Concessions normalize to ~3% free rent",
+     "pred": "~3%",
+     "truth": "FY26 in progress",
+     "src": "resolves FY26",
+     "status": "pending",
+     "by": [
+      "Letter",
+      "Arndt"
+     ]
+    }
+   ],
+   "qaRows": [
+    {
+     "analyst": "Ronald Kamdem",
+     "firm": "Morgan Stanley",
+     "q": "Why is the leasing spread decelerating and how are you balancing occupancy versus pricing for the rest of the year?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Michael Griffin",
+     "firm": "Evercore ISI",
+     "q": "Is the data center pipeline at risk from projects getting shelved and municipal pushback?",
+     "cls": "answered",
+     "by": [
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Nicholas Joseph",
+     "firm": "Citigroup",
+     "q": "What are the assumed development margins on the new data center starts versus the prior 25-50% range?",
+     "cls": "answered",
+     "by": [
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Blaine Heck",
+     "firm": "Wells Fargo",
+     "q": "Is there timing risk or conservatism in the occupancy guidance given limited implied upside from Q1?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Andrew Berger",
+     "firm": "BofA Securities",
+     "q": "What are your latest views on the fundamental outlook for 2026 given Q1 absorption beat?",
+     "cls": "answered",
+     "by": [
+      "Caton"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Nicholas Yulico",
+     "firm": "Scotiabank",
+     "q": "What needs to change in U.S. laggard markets and what are you hearing from non-U.K. European customers?",
+     "cls": "partial",
+     "by": [
+      "Caton",
+      "Letter"
+     ],
+     "note": "Skipped energy-price impact on European economy"
+    },
+    {
+     "analyst": "Vikram Malhotra",
+     "firm": "Mizuho",
+     "q": "Which markets show real annualized rent growth, and what drives the implied same-store cash NOI deceleration?",
+     "cls": "answered",
+     "by": [
+      "Caton",
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Tom Catherwood",
+     "firm": "BTIG",
+     "q": "Can you get ahead of equipment supply-chain bottlenecks via preordering, and does it aid build-to-suit negotiations?",
+     "cls": "answered",
+     "by": [
+      "Letter"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Caitlin Burrows",
+     "firm": "Goldman Sachs",
+     "q": "Is there a new push on strategic capital and what differentiates the new funds from existing ones?",
+     "cls": "partial",
+     "by": [
+      "Arndt"
+     ],
+     "note": "Did not address how new funds differ structurally"
+    },
+    {
+     "analyst": "Michael Goldsmith",
+     "firm": "UBS",
+     "q": "What is driving the proposal pipeline pickup, from what sectors and sizes, and how will it convert to leasing?",
+     "cls": "partial",
+     "by": [
+      "Caton"
+     ],
+     "note": "Ducked conversion-to-leasing timing"
+    },
+    {
+     "analyst": "Vince Tibone",
+     "firm": "Green Street",
+     "q": "How material and sustainable is data-center-supplier warehouse demand and what share of leasing is it?",
+     "cls": "answered",
+     "by": [
+      "Caton"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "Michael Carroll",
+     "firm": "RBC Capital Markets",
+     "q": "How do tenants choose powered shell versus turnkey, and how much of the pipeline could be turnkey?",
+     "cls": "partial",
+     "by": [
+      "Letter",
+      "Arndt"
+     ],
+     "note": "No turnkey share quantified"
+    },
+    {
+     "analyst": "Nick Thillman",
+     "firm": "Robert W. Baird",
+     "q": "Which markets are seeing cap rate expansion versus compression on the transaction side?",
+     "cls": "partial",
+     "by": [
+      "Letter"
+     ],
+     "note": "Gave overall range, dodged market-by-market divergence"
+    },
+    {
+     "analyst": "Mike Mueller",
+     "firm": "JPMorgan",
+     "q": "How do you determine which developments go in the GIC/La Caisse ventures versus on balance sheet?",
+     "cls": "partial",
+     "by": [
+      "Arndt"
+     ],
+     "note": "Vague allocation policy, redirected to PLD share"
+    },
+    {
+     "analyst": "Brendan Lynch",
+     "firm": "Barclays",
+     "q": "How should we think about the evolution of concessions given rising free rent?",
+     "cls": "answered",
+     "by": [
+      "Arndt"
+     ],
+     "note": ""
+    },
+    {
+     "analyst": "John Kim",
+     "firm": "BMO Capital Markets",
+     "q": "Any update on data center vehicle timing, and is the 5.6GW gross or leasable power?",
+     "cls": "partial",
+     "by": [
+      "Letter",
+      "Arndt"
+     ],
+     "note": "No vehicle timing given; deferred indefinitely"
+    },
+    {
+     "analyst": "Todd Thomas",
+     "firm": "KeyBanc Capital Markets",
+     "q": "Will market rent growth persist and what is the real-time read on SoCal conditions?",
+     "cls": "answered",
+     "by": [
+      "Caton",
+      "Letter"
+     ],
+     "note": ""
+    }
+   ]
+  }
+ ]
+};
+const TX = {}; DATA.transcripts.forEach(function(t){ TX[t.id] = t; });
+const QA = DATA.transcripts.map(function(t){ return {id:t.id,label:t.label,sub:t.sub,date:t.date,rows:t.qaRows||[]}; });
+const EXEC = DATA.execs;
+const POINTS = DATA.config.points;
+const CO = (DATA.company.name||'').replace(/,?\s+(Inc\.?|Incorporated|LLC|L\.?P\.?|Corp\.?|Corporation)$/i,'').trim() || DATA.company.ticker;
+function buildHeader(){
+  var c=DATA.company;
+  document.getElementById('hdr-tagline').textContent = c.tagline || 'Transcript Reliability';
+  document.getElementById('hdr-name').textContent = c.name;
+  document.getElementById('hdr-pill').textContent = c.exchange + ': ' + c.ticker;
+  var bits=[c.sector, DATA.transcripts.length+' transcripts loaded', c.coverageNote, 'Updated '+c.asOf].filter(Boolean);
+  document.getElementById('hdr-sub').innerHTML = bits.join(' &nbsp;·&nbsp; ');
+  document.title = 'Transcript Reliability Dashboard — '+c.name+' ('+c.ticker+')';
+  var ts=DATA.transcripts, fnote=document.getElementById('footer-note');
+  if(fnote) fnote.innerHTML='Mockup · Scoring '+CO+' '+ts[0].label+' – '+ts[ts.length-1].label+' transcripts, with truth values drawn from subsequent calls.<br>'+
+    'A call is scored on the predictions <em>made</em> in it, verified by later transcripts — so the most recent calls (current-year guidance) read as Pending until actuals arrive. Bias is graded against its own guidance, not Street consensus.';
+}
+function buildMatrix(){
+  var yf=gYear();
+  var tx=DATA.transcripts.filter(function(t){return !yf || String(t.year)===yf;});
+  var th='<td class="row-label"></td>'+tx.map(function(t){return '<td class="matrix-th">'+t.label+'<br><span style="color:var(--txt-faint);font-weight:400">'+t.sub+'</span></td>';}).join('');
+  function rowHtml(dim,label,sub,tipKey){
+    return '<tr data-dim="'+dim+'"><td class="row-label">'+label+'<span class="rl-sub">'+sub+'</span></td>'+
+      tx.map(function(t){ var tip=(t[tipKey]||'').replace(/"/g,'&quot;'); return '<td class="cell" onclick="openTx(\''+t.id+'\')" title="'+tip+'"><div class="c-score"></div><div class="c-state"></div></td>'; }).join('')+'</tr>';
+  }
+  document.getElementById('acc-matrix').innerHTML='<tr>'+th+'</tr>'+
+    rowHtml('quant','Quantitative Guidance','FFO · occupancy · starts','quantTip')+
+    rowHtml('dir','Directional Market Calls','demand · geographies · rents','dirTip');
+}
+function buildCoverage(){
+  var tx=DATA.transcripts, byYQ={}, minY=9999, maxY=0, latest=0;
+  tx.forEach(function(t){ var qn=+t.quarter.slice(1); byYQ[t.year+'-'+t.quarter]=t; if(t.year<minY)minY=t.year; if(t.year>maxY)maxY=t.year; var o=t.year*4+qn; if(o>latest)latest=o; });
+  var relMon={1:'Apr',2:'Jul',3:'Oct',4:'Jan'};
+  var html='<tr><td class="cov-year"></td><td class="matrix-th">Q1</td><td class="matrix-th">Q2</td><td class="matrix-th">Q3</td><td class="matrix-th">Q4</td></tr>';
+  for(var y=minY;y<=maxY;y++){
+    html+='<tr><td class="cov-year">'+y+'</td>';
+    for(var q=1;q<=4;q++){
+      var t=byYQ[y+'-Q'+q], ord=y*4+q;
+      if(t){ var n=t.quantRows.length+t.dirRows.length; html+='<td class="cov-cell have" onclick="openTx(\''+t.id+'\')"><div class="cov-icon">✓</div><div class="cov-txt">On Hand</div><div class="cov-meta">'+n+' preds</div></td>'; }
+      else if(ord>latest){ var ry=(q===4)?(y+1):y, yy="'"+String(ry).slice(2); html+='<td class="cov-cell future"><div class="cov-icon">·</div><div class="cov-txt">Not Released</div><div class="cov-meta">~'+relMon[q]+' '+yy+'</div></td>'; }
+      else { html+='<td class="cov-cell missing"><div class="cov-icon">!</div><div class="cov-txt">Missing</div><div class="cov-meta">gap</div></td>'; }
+    }
+    html+='</tr>';
+  }
+  document.getElementById('cov-matrix').innerHTML=html;
+}
+buildHeader(); buildMatrix(); buildCoverage();
+
+const LABEL={beats:"Beats",accurate:"Accurate",misses:"Misses",pending:"Pending"};
+
+function chip(label,obj,metric){
+  if(obj.score===null) return `<span class="chip pending"><span class="ch-k">${label}</span> Pending</span>`;
+  let num, word, col;
+  if(metric==='bias'){
+    const x=Math.round(100*(obj.beats-obj.miss)/obj.n)/10;
+    col = biasRampCol(x);
+    num=bfmt(x); word = x>=1.5?'Beats' : x>=-1.5?'Calibrated' : x>=-7?'Soft' : 'Misses';
+  } else {
+    col = accRampCol(obj.score);
+    num=obj.score; word = obj.state==='misses'?'Misses':obj.label;
+  }
+  return `<span class="chip" style="background:${rgb(col,.13)};border:1px solid ${rgb(col,.4)};color:${rgb(col)}"><span class="ch-k">${label}</span> ${num} · ${word}</span>`;
+}
+// Provenance: a resolved prediction must be confirmed by a STRICTLY LATER call.
+const HORD={'q1-2025':8101,'q2-2025':8102,'q3-2025':8103,'q4-2025':8104,'q1-2026':8105};
+function provenance(r,hostId){
+  if(r.status==='pending') return {cls:'prov-pending',icon:'⧖',text:r.src,title:'Awaiting a future call — not yet confirmable'};
+  const host=HORD[hostId]||0;
+  const toks=[...(r.src||'').matchAll(/Q([1-4])'?(\d{2})/g)].map(m=>(2000+ +m[2])*4 + +m[1]);
+  const max=Math.max(0,...toks);
+  if(max>host) return {cls:'prov-ok',icon:'✓',text:r.src,title:'Confirmed by a later call: '+r.src};
+  return {cls:'prov-warn',icon:'⚠',text:(r.src||'?')+' — not a later call',title:'Integrity warning: marked resolved but its source is not a subsequent transcript'};
+}
+function rows(list,hostId,byCol){
+  const cols=byCol?6:5;
+  return list.map(r=>{
+    const p=provenance(r,hostId);
+    const byCell=byCol?`<td class="qa-by">${(r.by||[]).join(', ')}</td>`:'';
+    const hasQ=r.quote&&r.page;
+    const truthCell=hasQ
+      ? `<td class="td-truth"><span class="truth-more" onclick="toggleQuote(this)">${r.truth}</span></td>`
+      : `<td class="td-truth">${r.truth}</td>`;
+    const detail=hasQ
+      ? `<tr class="quote-row" style="display:none"><td colspan="${cols}"><div class="quote-detail">“${r.quote}” <span class="qp">— ${r.src}, p.${r.page}</span></div></td></tr>`
+      : '';
+    return `<tr>
+    <td class="td-pred">${r.p}</td>
+    ${byCell}<td class="td-val">${r.pred}</td>
+    ${truthCell}
+    <td class="td-src"><span class="prov ${p.cls}" title="${p.title}">${p.icon}</span> ${p.text}</td>
+    <td><span class="badge ${r.status}">${LABEL[r.status]}</span></td>
+  </tr>${detail}`;}).join("");
+}
+function toggleQuote(el){const tr=el.closest('tr'),q=tr&&tr.nextElementSibling;if(q&&q.classList.contains('quote-row'))q.style.display=q.style.display==='none'?'':'none';}
+function table(list,hostId){
+  const filtered=filteredRows(list);
+  const f=gSpeaker();
+  const byCol=true; // always show "Predicted by" column
+  return `<table class="ptable">
+    <thead><tr>
+      <th>Prediction</th>${byCol?'<th>Predicted by</th>':''}<th>Predicted</th><th>Actual / Truth</th><th>Confirmed by</th><th>Status</th>
+    </tr></thead>
+    <tbody>${rows(filtered,hostId,byCol)}</tbody>
+  </table>${filtered.length<list.length?`<div style="font-size:11px;color:var(--txt-faint);margin-top:6px">${filtered.length} of ${list.length} predictions shown for ${EXEC[f]||f}</div>`:''}`;
+}
+function scoreMath(rows,label){
+  const t=tally(filteredRows(rows));
+  const orig=rows.length, filtered=filteredRows(rows).length;
+  const suffix=(filtered<orig)?` <span style="color:var(--txt-faint)">(${filtered} of ${orig} shown)</span>`:'';
+  if(t.n===0) return `<div class="sb-row"><span class="sb-label">${label}</span><span class="sb-calc">all predictions pending or filtered — no score${suffix}</span></div>`;
+  const parts=[];
+  if(t.acc)  parts.push(`${t.acc}×<b style="color:var(--green)">${POINTS.accurate}</b>`);
+  if(t.beats)parts.push(`${t.beats}×<b style="color:var(--blue)">${POINTS.beats}</b>`);
+  if(t.miss) parts.push(`${t.miss}×<b style="color:var(--red)">${POINTS.misses}</b>`);
+  const sum=t.acc*POINTS.accurate+t.beats*POINTS.beats+t.miss*POINTS.misses, sc=Math.round(sum/t.n);
+  const pend=t.pend?` &nbsp;·&nbsp; ${t.pend} pending excluded`:'';
+  return `<div class="sb-row"><span class="sb-label">${label}</span><span class="sb-calc">${parts.join(' + ')} = ${sum} ÷ ${t.n} = <b class="sb-score">${sc}</b>${pend}</span></div>`;
+}
+function biasMath(rows,label){
+  const t=tally(filteredRows(rows));
+  const orig=rows.length, filtered=filteredRows(rows).length;
+  const suffix=(filtered<orig)?` <span style="color:var(--txt-faint)">(${filtered} of ${orig} shown)</span>`:'';
+  if(t.n===0) return `<div class="sb-row"><span class="sb-label">${label}</span><span class="sb-calc">all predictions pending or filtered — no lean to read${suffix}</span></div>`;
+  const x=Math.round(100*(t.beats-t.miss)/t.n)/10;
+  const word=x>=1.5?'Beats':x>=-1.5?'Calibrated':x>=-7?'Soft':'Misses';
+  const wcol=rgb(biasRampCol(x));
+  const pend=t.pend?` &nbsp;·&nbsp; ${t.pend} pending excluded`:'';
+  return `<div class="sb-row"><span class="sb-label">${label}</span><span class="sb-calc">10 × (<b style="color:var(--blue)">${t.beats}</b> beat − <b style="color:var(--red)">${t.miss}</b> miss) ÷ ${t.n} = <b class="sb-score" style="color:${wcol}">${bfmt(x)}</b> · ${word}${pend}${suffix}</span></div>`;
+}
+function openTx(id){
+  const t=TX[id]; if(!t) return;
+  const metric=(document.getElementById('acc-metric')||{}).value||'accuracy';
+  const gq=grade(t.quantRows), gd=grade(t.dirRows);
+  document.getElementById('m-title').textContent = CO+" · "+t.name;
+  document.getElementById('m-date').textContent = t.date;
+  document.getElementById('m-chips').innerHTML = chip('Quantitative',gq,metric)+chip('Directional',gd,metric);
+  document.getElementById('m-note').textContent = t.note;
+  const breakdown = metric==='bias'
+    ? `<div class="score-breakdown">
+        <div class="sb-title">How this transcript leans
+          <span class="sb-key">beat <b style="color:var(--blue)">+1</b> &nbsp; miss <b style="color:var(--red)">−1</b> &nbsp; accurate <b style="color:var(--green)">0</b> &nbsp; 0 = calibrated &nbsp; pending excluded</span></div>
+        ${biasMath(t.quantRows,'Quantitative')}
+        ${biasMath(t.dirRows,'Directional')}
+        <div class="sb-note">Bias is the net directional lean of the resolved predictions — how often results land above vs below guidance — not how close they land. The headline Guidance-Bias index (quantitative guides only) is ${BIASD.x} · ${BIASD.word}.</div>
+      </div>`
+    : `<div class="score-breakdown">
+        <div class="sb-title">How this transcript scores
+          <span class="sb-key">key · accurate <b style="color:var(--green)">${POINTS.accurate}</b> &nbsp; beat <b style="color:var(--blue)">${POINTS.beats}</b> &nbsp; miss <b style="color:var(--red)">${POINTS.misses}</b> &nbsp; pending excluded</span></div>
+        ${scoreMath(t.quantRows,'Quantitative')}
+        ${scoreMath(t.dirRows,'Directional')}
+        <div class="sb-note">Every cell, dimension and the overall score are means of the predictions beneath them. These two feed the dimension averages (Quant ${AGG.q.score} · Dir ${AGG.d.score}) → Overall Accuracy ${AGG.all.score}.</div>
+      </div>`;
+  document.getElementById('m-body').innerHTML = breakdown+
+     `<div class="prov-legend">Provenance — <span class="prov prov-ok">✓</span> confirmed by a later call &nbsp;·&nbsp; <span class="prov prov-pending">⧖</span> awaiting a future call &nbsp;·&nbsp; <span class="prov prov-warn">⚠</span> resolved but source isn't a later call. See "Confirmed by".</div>`+
+     `<div class="sec-title">Quantitative Guidance <span class="count">${t.quantRows.length} predictions</span></div>`+table(t.quantRows,id)+
+     `<div class="sec-title">Directional Market Calls <span class="count">${t.dirRows.length} predictions</span></div>`+table(t.dirRows,id);
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeTx(){
+  document.getElementById('modal').classList.remove('open');
+  document.body.style.overflow='';
+}
+
+function openFilter(type, dim){
+  const dimKey = dim==='quant'?'quantRows' : dim==='dir'?'dirRows' : null;
+  const nounPl = dim==='quant'?'quantitative guides' : dim==='dir'?'directional calls' : 'predictions';
+  const missVerb = dim==='dir'?'later proved wrong' : dim==='quant'?'came in below their stated range' : 'came in below guidance or proved wrong';
+  const allRows=[];
+  let total=0,resolved=0,miss=0,pend=0;
+  Object.entries(TX).forEach(([id,tx])=>{
+    ['quantRows','dirRows'].forEach(k=>{
+      if(dimKey && k!==dimKey) return;
+      (tx[k]||[]).forEach(r=>{
+        total++; if(r.status==='pending')pend++; else {resolved++; if(r.status==='misses')miss++;}
+        if(r.status===type) allRows.push({...r,txName:tx.name,dim:k==='quantRows'?'Quantitative':'Directional'});
+      });
+    });
+  });
+  const pendPct=total?Math.round(100*pend/total):0;
+  const missTitle = dim==='quant'?'Quantitative Guides Below Range' : dim==='dir'?'Directional Calls That Missed' : 'Confirmed Misses';
+
+  const cfg={
+    misses:{
+      title:`${missTitle} — All Transcripts`,
+      date: dim==='dir'?'Directional market calls that later proved wrong'
+          : dim==='quant'?'Quantitative guides that came in under their stated range'
+          : 'Resolved predictions that came in below guidance or contradicted a directional call',
+      note: miss===0
+        ? `No ${nounPl} ${missVerb} across ${resolved} resolved${dim?' — a clean record on this dimension.':' — a strong reliability signal.'}`
+        : `${miss} of ${resolved} resolved ${nounPl} ${missVerb}.`,
+      chip: miss===0
+        ? `<span class="chip accurate"><span class="ch-k">Miss Frequency</span> 0 / ${resolved} resolved</span>`
+        : `<span class="chip" style="background:var(--red-dim);border:1px solid rgba(229,72,77,.4);color:var(--red)"><span class="ch-k">Miss Frequency</span> ${miss} / ${resolved} resolved</span>`
+    },
+    pending:{
+      title:'Pending Predictions — Not Yet Verifiable',
+      date:`${pend} of ${total} total predictions · ${pendPct}% unverifiable as of ${DATA.company.asOf}`,
+      note:`These are predictions that can only be graded once future transcripts report actuals — mostly recent full-year guidance. Treat as live model assumptions, not confirmed facts.`,
+      chip:`<span class="chip pending"><span class="ch-k">Pending Ratio</span> ${pendPct}% — ${pend} of ${total}</span>`
+    }
+  }[type];
+
+  document.getElementById('m-title').textContent=CO+' · '+cfg.title;
+  document.getElementById('m-date').textContent=cfg.date;
+  document.getElementById('m-chips').innerHTML=cfg.chip;
+  document.getElementById('m-note').textContent=cfg.note;
+
+  let body='';
+  if(allRows.length===0){
+    body=`<div style="padding:48px 0;text-align:center;color:var(--txt-dim);font-size:14px;">
+      Nothing to show on this view.
+      <div style="margin-top:8px;font-size:12px;color:var(--txt-faint)">${type==='misses'?'A clean record is a strong reliability signal.':''}</div>
+    </div>`;
+  } else {
+    const byTx={};
+    allRows.forEach(r=>{ (byTx[r.txName]=byTx[r.txName]||[]).push(r); });
+    body=Object.entries(byTx).map(([name,rows])=>`
+      <div class="sec-title">${name} <span class="count">${rows.length} prediction${rows.length!==1?'s':''}</span></div>
+      <table class="ptable"><thead><tr>
+        <th>Dimension</th><th>Prediction</th><th>Predicted</th><th>Actual / Truth</th><th>Confirmed by</th>
+      </tr></thead><tbody>
+      ${rows.map(r=>`<tr>
+        <td style="white-space:nowrap"><span style="font-size:10px;color:var(--txt-faint);text-transform:uppercase;letter-spacing:.05em">${r.dim}</span></td>
+        <td class="td-pred">${r.p}</td>
+        <td class="td-val">${r.pred}</td>
+        <td class="td-truth">${r.truth}</td>
+        <td class="td-src">${r.src}</td>
+      </tr>`).join('')}
+      </tbody></table>`).join('');
+  }
+  document.getElementById('m-body').innerHTML=body;
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+// ===== Q&A Response Quality =====
+function qaBadge(c){return c==='answered'?'qaA':c==='partial'?'qaP':'qaE';}
+function qaCap(c){return c.charAt(0).toUpperCase()+c.slice(1);}
+function renderQA(){
+  const f=gSpeaker(), y=gYear();
+  const list=QA.filter(t=>!y||String((TX[t.id]||{}).year)===y);
+  const rows=list.map(t=>{
+    let a=0,p=0,e=0;
+    t.rows.forEach(r=>{ if(f&&!r.by.includes(f))return; if(r.cls==='answered')a++;else if(r.cls==='partial')p++;else e++; });
+    return {t,a,p,e,n:a+p+e};
+  });
+  document.getElementById('qa-chart').innerHTML=rows.map(x=>{
+    if(x.n===0) return `<div class="qa-row" style="cursor:default"><div class="qa-tx"><b>${x.t.label}</b><span>${x.t.sub}</span></div><div class="qa-empty">— didn't field a question on this call</div></div>`;
+    const seg=(c,cls)=>c?`<div class="qa-seg ${cls}" style="width:${c/x.n*100}%" title="${c} ${cls==='a'?'answered':cls==='p'?'partial':'evaded'}"></div>`:'';
+    return `<div class="qa-row" onclick="openQA('${x.t.id}')">
+      <div class="qa-tx"><b>${x.t.label}</b><span>${x.t.sub}</span></div>
+      <div class="qa-track"><div class="qa-bar" style="width:100%">${seg(x.e,'e')}${seg(x.p,'p')}${seg(x.a,'a')}</div></div>
+      <div class="qa-meta"><b>${x.a}</b>/${x.n} answered · ${Math.round(x.a/x.n*100)}%</div>
+    </div>`;
+  }).join('');
+  const T=rows.reduce((s,x)=>({a:s.a+x.a,p:s.p+x.p,e:s.e+x.e,n:s.n+x.n}),{a:0,p:0,e:0,n:0});
+  document.getElementById('qa-fnote').textContent = f
+    ? `${EXEC[f]||f} fielded ${T.n} questions · ${T.a} answered · ${T.p} partial · ${T.e} evaded`
+    : `${T.n} analyst questions across ${list.length} call${list.length!==1?'s':''} · ${T.a} answered · ${T.p} partial · ${T.e} evaded`;
+}
+function openQA(id){
+  const t=QA.find(x=>x.id===id); if(!t)return;
+  const f=gSpeaker();
+  const rows=t.rows.filter(r=>!f||r.by.includes(f));
+  let a=0,p=0,e=0; rows.forEach(r=>{r.cls==='answered'?a++:r.cls==='partial'?p++:e++;});
+  document.getElementById('m-title').textContent=CO+' · Q&A — '+t.label+' Earnings Call';
+  document.getElementById('m-date').textContent=t.date+(f?' · answered by '+(EXEC[f]||f):'');
+  document.getElementById('m-chips').innerHTML=
+    `<span class="chip qaA"><span class="ch-k">Answered</span> ${a}</span>`+
+    `<span class="chip qaP"><span class="ch-k">Partial</span> ${p}</span>`+
+    `<span class="chip qaE"><span class="ch-k">Evaded</span> ${e}</span>`;
+  document.getElementById('m-note').textContent = f
+    ? `The ${rows.length} questions ${EXEC[f]||f} answered on this call, and how directly each was handled.`
+    : `All ${rows.length} analyst questions from this call's Q&A, and how directly management answered each.`;
+  document.getElementById('m-body').innerHTML = rows.length ? `<table class="ptable qa-table"><thead><tr>
+      <th>Analyst</th><th>Question</th><th>Answered by</th><th>Verdict</th><th>What was dodged</th>
+    </tr></thead><tbody>${rows.map(r=>`<tr>
+      <td class="td-pred">${r.analyst}<span class="qa-firm">${r.firm}</span></td>
+      <td>${r.q}</td>
+      <td class="qa-by">${r.by.join(', ')}</td>
+      <td><span class="badge ${qaBadge(r.cls)}">${qaCap(r.cls)}</span></td>
+      <td class="qa-note">${r.note||'—'}</td>
+    </tr>`).join('')}</tbody></table>` : `<div style="padding:40px 0;text-align:center;color:var(--txt-dim)">No questions match this filter.</div>`;
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeTx(); });
+
+// ---- Scoring model -------------------------------------------------------
+// A hedge fund is asking "how much can I lean on this guidance?"  Each resolved
+// prediction earns reliability points; pending predictions are excluded.
+//   Accurate (landed in range / call correct) = 100 → a bullseye; take it at face value
+//   Beat     (came in above the guide)        = 80  → conservative but close; trust the floor, not the point
+//   Miss     (fell below the guide / wrong)   = 25  → what costs you money; ~3.75x harder than a beat is rewarded
+// Cell, dimension and overall scores are ALL the mean of the predictions beneath them.
+
+const GREEN=[48,164,108], BLUE=[68,147,248], RED=[229,72,77], AMBER=[245,166,35];
+function mixCol(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t));}
+// Accuracy ramp: red(25) → amber(62) → green(100). Drives the cell fill & number — separate from the direction strip.
+function accRampCol(score){const s=Math.max(25,Math.min(100,score)); return s<=62?mixCol(RED,AMBER,(s-25)/37):mixCol(AMBER,GREEN,(s-62)/38);}
+// Bias ramp: red(−10) → amber(−5) → green(0 = calibrated) → blue(+10 = always beats).
+function biasRampCol(x){const v=Math.max(-10,Math.min(10,x)); return v<=-5?mixCol(RED,AMBER,(v+10)/5):v<=0?mixCol(AMBER,GREEN,(v+5)/5):mixCol(GREEN,BLUE,v/10);}
+// Format a signed bias index on the −10…+10 scale, rounded to a whole number: +1 · 0 · −4
+function bfmt(x){const r=Math.round(x); return (r>0?'+':r<0?'−':'')+Math.abs(r);}
+function rgb(c,al){return al==null?`rgb(${c[0]},${c[1]},${c[2]})`:`rgba(${c[0]},${c[1]},${c[2]},${al})`;}
+function tally(rows){let acc=0,beats=0,miss=0;rows.forEach(r=>{if(r.status==='accurate')acc++;else if(r.status==='beats')beats++;else if(r.status==='misses')miss++;});return {acc,beats,miss,n:acc+beats+miss,pend:rows.length-(acc+beats+miss)};}
+function scoreOf(t){return t.n===0?null:Math.round((t.acc*POINTS.accurate+t.beats*POINTS.beats+t.miss*POINTS.misses)/t.n);}
+function grade(rows){
+  const t=tally(rows), score=scoreOf(t);
+  if(t.n===0)   return {state:'pending',score:null,...t};
+  if(t.miss>0)  return {state:'misses',label:'Misses',score,...t};
+  const ratio=t.beats/(t.beats+t.acc);
+  return {state:t.beats>t.acc?'beats':'accurate',label:t.beats>t.acc?'Beats':'Accurate',ratio,score,...t};
+}
+// ---- Global filters (Year + Speaker) — drive every section except Transcript Coverage ----
+function gYear(){return (document.getElementById('f-year')||{}).value||'';}
+function gSpeaker(){return (document.getElementById('f-speaker')||{}).value||'';}
+function txInYear(){const y=gYear();return DATA.transcripts.filter(t=>!y||String(t.year)===y);}
+function poolRows(dim){let all=[];txInYear().forEach(tx=>{const r=tx[dim+'Rows'];if(r)all=all.concat(r);});return all;}
+function filteredRows(rows){const f=gSpeaker();return f?rows.filter(r=>(r.by||[]).includes(f)):rows;}
+function setMatrixLegend(metric){
+  const el=document.getElementById('acc-legend'); if(!el) return;
+  const pend='<div class="item"><span class="swatch" style="background:var(--panel-2);border:1px dashed var(--border)"></span>Pending — not yet verifiable</div>';
+  const note='<div class="item" style="color:var(--txt-faint)">Computed from the predictions inside each cell — click any cell to verify</div>';
+  if(metric==='bias'){
+    el.innerHTML='<div class="item"><span class="swatch" style="background:linear-gradient(90deg,#e5484d,#f5a623,#30a46c,#4493f8);border-color:rgba(68,147,248,.45)"></span><b style="color:var(--txt-dim);font-weight:600">Bias index</b> — 0 = calibrated · positive (blue) leans beats · negative (amber → red) comes in below, on a −10 … +10 scale</div>'+pend+note;
+  } else {
+    el.innerHTML='<div class="item"><span class="swatch" style="background:linear-gradient(90deg,#e5484d,#f5a623,#30a46c);border-color:rgba(48,164,108,.45)"></span><b style="color:var(--txt-dim);font-weight:600">Accuracy score</b> — red low → amber mid → green high (how close results landed)</div>'+pend+note;
+  }
+}
+function applyMatrix(){
+  const f=gSpeaker();
+  const metric=(document.getElementById('acc-metric')||{}).value||'accuracy';
+  setMatrixLegend(metric);
+  document.querySelectorAll('tr[data-dim]').forEach(tr=>{
+    const dim=tr.getAttribute('data-dim');
+    tr.querySelectorAll('td.cell').forEach(cell=>{
+      const m=(cell.getAttribute('onclick')||'').match(/openTx\('([^']+)'\)/);
+      if(!m) return;
+      const tx=TX[m[1]]; if(!tx) return;
+      const g=grade(filteredRows(tx[dim+'Rows']||[]));
+      const cs=cell.querySelector('.c-score'), ct=cell.querySelector('.c-state');
+      cell.classList.remove('accurate','beats','misses','pending');
+      if(g.state==='pending'){
+        cell.classList.add('pending');
+        cell.style.background=''; cell.style.borderColor=''; cs.style.color=''; ct.style.color='';
+        cs.textContent='TBD'; ct.textContent=f?'No data':'Pending';
+        return;
+      }
+      let col, num, word;
+      if(metric==='bias'){
+        // Per-cell bias index, −10…+10 (0 = calibrated) — same lean formula as the panel
+        const x=Math.round(100*(g.beats-g.miss)/g.n)/10;
+        col = biasRampCol(x);
+        num = bfmt(x); word = x>=1.5?'Beats' : x>=-1.5?'Calibrated' : x>=-7?'Soft' : 'Misses';
+      } else {
+        col = accRampCol(g.score);
+        num = g.score; word = accInfo(g.score).word.replace(' accuracy','');
+      }
+      cell.style.background=rgb(col,.14);
+      cell.style.borderColor=rgb(col,.5);
+      cs.style.color=rgb(col); ct.style.color=rgb(col);
+      cs.textContent = num; ct.textContent = word;
+    });
+  });
+  // Footnote: prediction counts under the active filter (year-scoped)
+  const fn=document.getElementById('pred-fnote');
+  if(fn && f){
+    let a=0,b=0,p=0,n=0;
+    txInYear().forEach(tx=>['quant','dir'].forEach(dim=>{
+      filteredRows(tx[dim+'Rows']||[]).forEach(r=>{if(r.status==='accurate')a++;else if(r.status==='beats')b++;else if(r.status==='misses')p++;if(r.status!=='pending')n++;});
+    }));
+    fn.textContent=`${EXEC[f]||f} · ${n} resolved predictions · ${a} accurate · ${b} beats · ${p} misses`;
+  } else if(fn){ fn.textContent=''; }
+}
+function computeAggregates(){
+  const q=tally(filteredRows(poolRows('quant'))), d=tally(filteredRows(poolRows('dir')));
+  const all={acc:q.acc+d.acc,beats:q.beats+d.beats,miss:q.miss+d.miss,n:q.n+d.n};
+  const qs=scoreOf(q), ds=scoreOf(d), os=scoreOf(all);
+  const sq=document.getElementById('subQuant'); if(sq){sq.textContent=qs??'—'; sq.style.color=qs==null?'var(--txt-faint)':rgb(accRampCol(qs));}
+  const sd=document.getElementById('subDir'); if(sd){sd.textContent=ds??'—'; sd.style.color=ds==null?'var(--txt-faint)':rgb(accRampCol(ds));}
+  document.getElementById('overallScore').textContent=os??'—';
+  return {q:{...q,score:qs}, d:{...d,score:ds}, all:{...all,score:os}};
+}
+
+// ---- Bias (X axis) -------------------------------------------------------
+// Directional lean of resolved QUANTITATIVE guidance only (above/in/below range).
+// beat +1, miss -1, accurate 0 (neutral); symmetric; frequency-based. 50 = calibrated.
+// Directional calls are excluded — they're right/wrong (a reliability signal), not above/below.
+function computeBias(){
+  let beats=0,acc=0,miss=0;
+  txInYear().forEach(tx=>filteredRows(tx.quantRows||[]).forEach(r=>{
+    if(r.status==='beats')beats++;else if(r.status==='accurate')acc++;else if(r.status==='misses')miss++;}));
+  const n=beats+acc+miss, lean=n?(beats-miss)/n:0;
+  const x=Math.max(-10,Math.min(10,Math.round(100*lean)/10));
+  const pa=n?Math.round(100*beats/n):0, pb=n?Math.round(100*miss/n):0;
+  let o;
+  if(x>=7)        o={word:'Beats',       col:'var(--blue)', hex:'#4493f8', hi:'Consistently beats', rest:'lands above guidance most quarters', advice:'Treat the guide as a floor — apply an upside adjustment when modeling forward quarters.'};
+  else if(x>=1.5) o={word:'Conservative',col:'var(--blue)', hex:'#4493f8', hi:'Leans beats',        rest:'guides low; lands in-range or above, never below', advice:'Treat the guide as a floor, not a midpoint — apply an upside adjustment when modeling forward quarters.'};
+  else if(x>=-1.5)o={word:'Calibrated',  col:'var(--green)',hex:'#30a46c', hi:'Calibrated',         rest:'lands on its guidance, with little directional lean', advice:'Take the guidance near face value — little adjustment needed when modeling.'};
+  else if(x>=-7)  o={word:'Soft',        col:'var(--amber)',hex:'#f5a623', hi:'Leans low',          rest:'comes in below guidance more often than above', advice:'Discount the guidance — results tend to land below the guided range.'};
+  else            o={word:'Misses',      col:'var(--red)',  hex:'#e5484d', hi:'Consistently misses',rest:'lands below its guidance', advice:'Heavily discount the guidance — results consistently land below plan.'};
+  o.hex=rgb(biasRampCol(x)); o.col=o.hex;   // continuous colour: green at 100 → blue toward 200
+  return {x,beats,acc,miss,n,pa,pb,...o};
+}
+// Overall-accuracy descriptor (parallels computeBias bands)
+function accInfo(s){
+  if(s==null) return {hex:'#8b949e',adj:'Unscored',word:'Unscored',phrase:'no resolved predictions yet'};
+  if(s>=80)   return {hex:'#30a46c',adj:'High-accuracy',word:'High accuracy',phrase:'results land in-range or just above'};
+  if(s>=65)   return {hex:'#f5a623',adj:'Moderate-accuracy',word:'Moderate accuracy',phrase:'results often drift from the guided range'};
+  if(s>=50)   return {hex:'#f5a623',adj:'Lower-accuracy',word:'Low accuracy',phrase:'results regularly miss the guided range'};
+  return {hex:'#e5484d',adj:'Low-accuracy',word:'Poor accuracy',phrase:'guidance rarely holds'};
+}
+
+let AGG, BIASD;
+// Master refresh — re-runs every filter-dependent section. Transcript Coverage is intentionally excluded.
+function applyFilters(){
+  buildMatrix();
+  applyMatrix();
+  AGG=computeAggregates();
+  BIASD=computeBias();
+  paintAccuracy(AGG);
+  paintBias(BIASD);
+  paintQuadrant(AGG,BIASD);
+  renderQA();
+  const fn=document.getElementById('f-note');
+  if(fn){const y=gYear(),s=gSpeaker(),bits=[];if(s)bits.push(EXEC[s]||s);if(y)bits.push(y);fn.textContent=bits.length?'Filtered · '+bits.join(' · '):'';}
+}
+// Populate the global filter dropdowns (Year from transcripts, Speaker from everyone who made a prediction or answered a question)
+(function(){
+  const ys=document.getElementById('f-year');
+  if(ys) Array.from(new Set(DATA.transcripts.map(t=>t.year))).sort().forEach(y=>{const o=document.createElement('option');o.value=String(y);o.textContent=y;ys.appendChild(o);});
+  const ss=document.getElementById('f-speaker');
+  if(ss){const counts={};Object.values(TX).forEach(tx=>['quantRows','dirRows','qaRows'].forEach(k=>(tx[k]||[]).forEach(r=>(r.by||[]).forEach(b=>counts[b]=(counts[b]||0)+1))));Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=(EXEC[k]||k)+' ('+counts[k]+')';ss.appendChild(o);});}
+})();
+
+// Overall Accuracy panel painter
+function paintAccuracy(AGG){
+  const ai=accInfo(AGG.all.score);
+  const os=document.getElementById('overallScore'); if(os){os.textContent=AGG.all.score==null?'—':AGG.all.score; os.style.color=ai.hex;}
+  const av=document.getElementById('accVerdict'); if(av) av.innerHTML=`<span class="sv-hi" style="color:${ai.hex}">${ai.word}</span> — ${ai.phrase}`;
+  // Gauge: fill 0→score, arrow at the value (resets to 0 when nothing is gradeable under the filter)
+  const gx=10+(AGG.all.score==null?0:AGG.all.score)/100*300;
+  const af=document.getElementById('accFill'); if(af){af.setAttribute('x2',gx); af.setAttribute('stroke',ai.hex);}
+  const aa=document.getElementById('accArrow'); if(aa){aa.setAttribute('transform','translate('+gx+',0)'); aa.setAttribute('fill',ai.hex);}
+  // Risk & confidence — caution-coloured counts, year+speaker scoped
+  let total=0,resolved=0,miss=0,pend=0;
+  txInYear().forEach(tx=>['quantRows','dirRows'].forEach(k=>filteredRows(tx[k]||[]).forEach(r=>{ total++; if(r.status==='pending')pend++; else {resolved++; if(r.status==='misses')miss++;} })));
+  const setC=(id,html,c)=>{const e=document.getElementById(id);if(e){e.innerHTML=html;e.style.color=c;}};
+  setC('accMiss', miss+`<span class="m-sub">/${resolved}</span>`, miss===0?'var(--txt-faint)':(resolved&&miss/resolved>=0.2)?'var(--red)':'var(--amber)');
+  setC('accPending', (total?Math.round(100*pend/total):0)+'%', 'var(--txt-dim)');
+}
+
+// Guidance Bias panel painter
+function paintBias(b){
+  const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t;};
+  const bw=document.getElementById('biasWord'); if(bw){bw.textContent=bfmt(b.x); bw.style.color=b.col;}
+  set('biasDen', '');
+  const bv=document.getElementById('biasVerdict');
+  if(bv) bv.innerHTML=`<span class="sv-hi" style="color:${b.col}">${b.word}</span> — ${b.rest}`;
+  // Line: dot at the bias index (track x=10…310, centre 160 = 0 on the −10…+10 scale)
+  const bdot=document.getElementById('biasDot');
+  if(bdot){bdot.setAttribute('cx',160+Math.max(-10,Math.min(10,b.x))/10*150); bdot.setAttribute('fill',b.col);}
+  // Per-dimension bias + caution-coloured watch-outs, year+speaker scoped
+  let qN=0,qMiss=0,qBeat=0,dN=0,dMiss=0,dBeat=0;
+  txInYear().forEach(tx=>{
+    filteredRows(tx.quantRows||[]).forEach(r=>{ if(r.status!=='pending'){qN++; if(r.status==='misses')qMiss++; else if(r.status==='beats')qBeat++;} });
+    filteredRows(tx.dirRows||[]).forEach(r=>{ if(r.status!=='pending'){dN++; if(r.status==='misses')dMiss++; else if(r.status==='beats')dBeat++;} });
+  });
+  const setC=(id,t,c)=>{const e=document.getElementById(id);if(e){e.textContent=t;e.style.color=c;}};
+  const qBias=qN?10*(qBeat-qMiss)/qN:0, dBias=dN?10*(dBeat-dMiss)/dN:0;
+  setC('biasQuant', qN?bfmt(qBias):'—', qN?rgb(biasRampCol(qBias)):'var(--txt-faint)');
+  setC('biasDir',   dN?bfmt(dBias):'—', dN?rgb(biasRampCol(dBias)):'var(--txt-faint)');
+  setC('mQuantMiss', qMiss, qMiss===0?'var(--txt-faint)':(qN&&qMiss/qN>=0.34)?'var(--red)':'var(--amber)');
+  setC('mDirMiss', dMiss, dMiss===0?'var(--txt-faint)':'var(--amber)');
+}
+
+// Bias × Confidence quadrant painter
+function paintQuadrant(AGG,b){
+  const BIAS=b.x, REL=AGG.all.score, col=b.col, relN=(REL==null?0:REL);
+  const L=70,R=370,T=45,B=345;
+  const x=L+(BIAS+10)/20*(R-L), y=B-relN/100*(B-T);
+  const set=(id,a)=>{const e=document.getElementById(id);if(e)for(const k in a)e.setAttribute(k,a[k]);};
+  set('q-halo',{cx:x,cy:y,fill:col});
+  set('q-dot', {cx:x,cy:y,fill:col});
+  set('q-leader',{x1:x,y1:y,y2:y,stroke:col});
+  set('q-tick',{y:y+4,fill:col}); const qt=document.getElementById('q-tick'); if(qt) qt.textContent=(REL==null?'—':REL);
+  set('q-leaderX',{x1:x,x2:x,y1:B,y2:y,stroke:col});
+  set('q-tickX',{x:x,fill:col}); const qtx=document.getElementById('q-tickX'); if(qtx) qtx.textContent=bfmt(BIAS);
+  const qv=document.getElementById('quadVerdict'); if(qv) qv.textContent=accInfo(REL).adj+', '+b.word.toLowerCase();
+  const gi=document.getElementById('quadInterp');
+  if(gi){
+    if(REL==null){ gi.innerHTML=`<strong>${CO}</strong> has no resolved predictions under the current filter.`; }
+    else {
+      const d=b.x, m=Math.abs(d), dir=d>0?'beats':'misses';
+      const lean = m<0.8 ? 'sits right on calibrated'
+        : `${m<=1.6?'leans slightly towards':m<=7?'leans towards':'leans strongly towards'} ${dir}`;
+      // Trend: accuracy from the earliest to the latest call with resolved predictions (filter-aware)
+      const scored=[];
+      txInYear().forEach(tx=>{const s=scoreOf(tally(filteredRows(tx.quantRows||[]).concat(filteredRows(tx.dirRows||[])))); if(s!=null) scored.push({label:tx.label,s});});
+      let trend='';
+      if(scored.length>=2){
+        const a=scored[0], z=scored[scored.length-1], dd=z.s-a.s;
+        trend = Math.abs(dd)<4
+          ? ` Accuracy has held steady across calls (${a.s}→${z.s}).`
+          : ` Accuracy has ${dd>0?'improved':'slipped'} from ${a.s} on the ${a.label} call to ${z.s} on the ${z.label} call.`;
+      }
+      gi.innerHTML=`<strong>${CO}</strong> shows ${accInfo(REL).word.toLowerCase()} and ${lean}.${trend}`;
+    }
+  }
+}
+applyFilters();
+</script>
+</body>
+</html>
